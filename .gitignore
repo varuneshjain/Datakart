@@ -1,0 +1,47 @@
+# Secrets - never commit these
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Node.js and Next.js
+node_modules/
+.next/
+out/
+next-env.d.ts
+*.tsbuildinfo
+npm-debug.log*
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Test reports
+coverage/
+.coverage
+htmlcov/
+playwright-report/
+test-results/
+
+# Private business data (real marketplace exports)
+data/private/
+
+# Supabase local files
+.branches/
+.temp/
+
+# Windows, macOS and editor files
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/
+
+# Logs
+*.log
