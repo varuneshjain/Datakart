@@ -5,6 +5,7 @@ from fastapi import FastAPI
 from pydantic import BaseModel
 
 from app.core.config import get_settings
+from app.core.errors import add_error_handling
 
 APP_VERSION = "0.1.0"
 
@@ -14,6 +15,7 @@ app = FastAPI(
     title=settings.app_name,
     version=APP_VERSION,
 )
+add_error_handling(app)
 
 
 class HealthResponse(BaseModel):
