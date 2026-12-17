@@ -2,7 +2,7 @@
 
 Sales analytics for clothing businesses that sell on Amazon, Flipkart, Meesho, Myntra, Blinkit and Zepto.
 
-**Status: Phase 1 (project setup).** The app has a home page, an API and a database connection. There is no sign-in, sales data or analytics yet, and no marketplace is connected. The first version will use synthetic demo data and CSV or Excel files.
+**Status: Phase 2 (accounts and data).** The app has a home page, an API and database tables for users and organizations. There is no sign-in screen, sales data or analytics yet, and no marketplace is connected. The first version will use synthetic demo data and CSV or Excel files.
 
 ## What you need
 
@@ -26,9 +26,21 @@ Copy-Item .env.example .env
 cd ..
 ```
 
-Open `backend\.env` and replace the `DATABASE_URL` value. In Supabase, go to **Connect > Direct > Session pooler**, copy the connection string, and put your database password in place of the placeholder, including its square brackets.
+Open `backend\.env` and replace the `MIGRATION_DATABASE_URL` value. In Supabase, go to **Connect > Direct > Session pooler**, copy the connection string, and put your database password in place of the placeholder, including its square brackets.
 
 If the password contains characters such as `@`, `#`, `/` or `%`, percent-encode them.
+
+Then create the tables and the backend's own limited login:
+
+```powershell
+cd backend
+.\.venv\Scripts\python.exe -m scripts.migrate
+.\.venv\Scripts\python.exe -m scripts.setup_app_login
+.\.venv\Scripts\python.exe -m scripts.check_security
+cd ..
+```
+
+The last command must end with `All checks passed.`
 
 **2. Frontend**
 
@@ -65,13 +77,20 @@ cd ..
 
 The backend tests use a fake database address, so they cannot change real data.
 
+After any change to the database rules, also run `.\.venv\Scripts\python.exe -m scripts.check_security` in `backend`. It checks on the real database that organizations cannot see each other's data, and saves nothing.
+
+## Change the database
+
+Add a new numbered file in `database/migrations`, such as `0002_products.sql`, then run `.\.venv\Scripts\python.exe -m scripts.migrate` in `backend`. Never edit a file that has already been applied.
+
 ## Environment variables
 
 | Variable | Where | Required | Purpose |
 |---|---|---|---|
 | `APP_NAME` | `backend/.env` | No | Name shown in the API documentation |
 | `ENVIRONMENT` | `backend/.env` | Yes | `development`, `test` or `production` |
-| `DATABASE_URL` | `backend/.env` | Yes | Supabase session pooler connection string. **Secret.** |
+| `DATABASE_URL` | `backend/.env` | Yes | Limited login used by the backend. Written by `setup_app_login`. **Secret.** |
+| `MIGRATION_DATABASE_URL` | `backend/.env` | For scripts | Owner login from the Supabase session pooler. Never put it on a web server. **Secret.** |
 | `BACKEND_URL` | `frontend/.env.local` | No | Backend address. Default: `http://127.0.0.1:8500` |
 
 Git ignores `.env` files. Never put a real password in `.env.example`, in code or in a chat.
@@ -82,7 +101,7 @@ Git ignores `.env` files. Never put a real password in `.env.example`, in code o
 |---|---|
 | `frontend/` | Next.js website |
 | `backend/` | FastAPI server and its tests |
-| `database/` | Database migrations and starting data (Phase 2) |
+| `database/` | Database migrations |
 | `data/` | Synthetic demo data and import templates (Phase 2) |
 | `ml-engine/` | Machine learning jobs (Phase 6) |
 | `tests/` | Tests that cover the whole app (Phase 2) |
@@ -94,8 +113,8 @@ Git ignores `.env` files. Never put a real password in `.env.example`, in code o
 |---|---|
 | `WinError 10013` or "address already in use" | Another window may already be running the server. Close it and try again. |
 | `No such file or directory` or "path does not exist" | Check that PowerShell is in the folder the command expects. |
-| `Field required` for `database_url` | `DATABASE_URL` is missing from `backend\.env`, or the file was not saved. |
-| `password authentication failed` | The password in `DATABASE_URL` is wrong, or belongs to another Supabase project. |
+| `Field required` for `database_url` | `DATABASE_URL` is missing from `backend\.env`. Run `scripts.setup_app_login`. |
+| `password authentication failed` | The password in `MIGRATION_DATABASE_URL` is wrong or belongs to another Supabase project. If only the backend fails, run `scripts.setup_app_login` again. |
 | "Backend is not responding" on the home page | Start the backend, then press **Check again**. |
 
 ## Documentation

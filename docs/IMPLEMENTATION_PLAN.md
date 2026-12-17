@@ -1,10 +1,10 @@
 # MarketMind AI: Implementation Plan
 
-Status: **Phase 1 is being completed. Phase 2 has not started and needs approval.**
+Status: **Phase 1 is complete. Phase 2 is in progress.**
 Written: 16/12/2026. Last updated: 17/12/2026.
 Scope: architecture, folder structure, roadmap, dependencies and acceptance criteria.
 
-Changes on 17/12/2026: development uses hosted Supabase instead of Docker (D4), and sign-in, organizations and the app shell moved from Phase 1 to Phase 2.
+Changes on 17/12/2026: development uses hosted Supabase instead of Docker (D4), migrations use a small Python script instead of the Supabase CLI, and sign-in, organizations and the app shell moved from Phase 1 to Phase 2.
 
 ---
 
@@ -96,7 +96,7 @@ Next.js frontend  --- REST + JWT --->  FastAPI backend
 | Data access | The browser uses Supabase only for sign-in. All business data goes through FastAPI. | One place for validation and metric definitions. |
 | KPI calculation | SQL in `backend/app/analytics`, cross-checked in tests by an independent Pandas calculation. | One definition per metric, with a real check. |
 | Machine learning | Jobs write to `model_runs`, `predictions` and `recommendations`. The API only reads them. | No training inside a web request. |
-| Migrations | Plain SQL through the Supabase CLI. No Alembic. | Access policies are SQL anyway; two migration tools drift apart. |
+| Migrations | Plain SQL applied by `backend/scripts/migrate.py`. No Alembic. | Access policies are SQL anyway, and the script needs no extra tools. |
 | API types | Frontend types generated from FastAPI's OpenAPI schema. | A contract change breaks the build, not the user. |
 | Background work | FastAPI background tasks with a status row in the database. | Enough for a prototype. Add a queue when imports outgrow it. |
 | Dates | Stored in UTC, grouped by day in Asia/Kolkata, shown as DD/MM/YYYY. | Otherwise late-evening orders land on the wrong day. |
@@ -142,7 +142,7 @@ marketmind-ai/
 │   │                       # inventory/, recommendations/, evaluation/
 │   └── tests/
 ├── database/
-│   ├── supabase/migrations/
+│   ├── migrations/
 │   └── seeds/              # marketplaces, tax rates
 ├── data/
 │   ├── generator/          # synthetic data scripts
@@ -334,7 +334,7 @@ These are the planned versions, checked on 16/12/2026. Packages are added only i
 | ESLint | 10 | | Pandera / openpyxl | 0.36 / 3.1 |
 | Vitest / Playwright | 5.1 / 1.66 | | pytest / Ruff / mypy | 9.2 / 0.17 / 2.4 |
 
-Tools and accounts: Git, GitHub, pip (Python packages), the Supabase CLI and a Supabase account. XGBoost, statsmodels and scikit-learn are installed only from Phase 6 onwards.
+Tools and accounts: Git, GitHub, pip (Python packages) and a Supabase account. XGBoost, statsmodels and scikit-learn are installed only from Phase 6 onwards.
 
 ---
 
@@ -360,7 +360,8 @@ Effort is a rough estimate in working days for one developer using Cursor. It is
 ### Checklist
 
 **Phase 2**
-- [ ] Restricted database role, replacing the `postgres` login
+- [x] Tables for organizations and users
+- [x] Restricted database role, replacing the `postgres` login
 - [ ] Sign up, sign in, sign out, password reset and organization creation
 - [ ] App shell with a responsive sidebar
 - [ ] GitHub Actions workflow

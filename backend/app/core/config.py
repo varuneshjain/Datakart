@@ -1,18 +1,34 @@
 from functools import lru_cache
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
-from pydantic import SecretStr, field_validator
+from pydantic import AfterValidator, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
+ENV_FILE = BACKEND_DIR / ".env"
+
+
+def check_database_url(value: SecretStr) -> SecretStr:
+    url = value.get_secret_value()
+    if not url.startswith("postgresql://"):
+        raise ValueError("The database address must start with postgresql://")
+    if "[" in url or "]" in url:
+        raise ValueError(
+            "Replace the password placeholder in the database address with "
+            "the real password, and remove the square brackets"
+        )
+    return value
+
+
+DatabaseUrl = Annotated[SecretStr, AfterValidator(check_database_url)]
 
 
 class Settings(BaseSettings):
     """Backend settings, read from environment variables or backend/.env."""
 
     model_config = SettingsConfigDict(
-        env_file=BACKEND_DIR / ".env",
+        env_file=ENV_FILE,
         env_file_encoding="utf-8",
         extra="ignore",
         # Keeps passwords out of error messages.
@@ -21,20 +37,7 @@ class Settings(BaseSettings):
 
     app_name: str = "MarketMind AI API"
     environment: Literal["development", "test", "production"]
-    database_url: SecretStr
-
-    @field_validator("database_url")
-    @classmethod
-    def check_database_url(cls, value: SecretStr) -> SecretStr:
-        url = value.get_secret_value()
-        if not url.startswith("postgresql://"):
-            raise ValueError("DATABASE_URL must start with postgresql://")
-        if "[" in url or "]" in url:
-            raise ValueError(
-                "Replace [YOUR-PASSWORD] in DATABASE_URL with the real "
-                "password, and remove the square brackets"
-            )
-        return value
+    database_url: DatabaseUrl
 
 
 @lru_cache

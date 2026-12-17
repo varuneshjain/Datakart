@@ -1,3 +1,3 @@
 # Database
 
-Migrations and starting data will go here in Phase 2. There are no tables yet.
+Each change to the database is a numbered SQL file in `migrations`. Setup steps are in the [main README](../README.md).

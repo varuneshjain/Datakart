@@ -1,6 +1,6 @@
 # Architecture
 
-This page describes what exists today, at the end of Phase 1. The full target design is in section 3 of the [implementation plan](IMPLEMENTATION_PLAN.md).
+This page describes what exists today, early in Phase 2. The full target design is in section 3 of the [implementation plan](IMPLEMENTATION_PLAN.md).
 
 ## How a request travels
 
@@ -26,6 +26,9 @@ The browser talks only to the Next.js address. Next.js forwards every `/api/v1/`
 | `app/main.py` | Creates the app and defines the two health checks |
 | `app/core/config.py` | Reads and checks settings. The server refuses to start if one is missing or wrong. |
 | `app/core/database.py` | Keeps up to 5 reusable database connections |
+| `scripts/migrate.py` | Applies new files from `database/migrations`, once each |
+| `scripts/setup_app_login.py` | Creates the backend's limited database login |
+| `scripts/check_security.py` | Checks on the real database that organizations stay separate |
 | `app/core/errors.py` | Gives every request an ID and every error the same format |
 
 ### Error format
@@ -50,6 +53,17 @@ The same ID is sent in the `X-Request-ID` response header. For an unexpected cra
 | `src/app/globals.css` | Colours. Change a colour here and it changes everywhere. |
 | `src/components/backend-status.tsx` | Shows whether the backend is running, with a retry button |
 
+## Keeping organizations separate
+
+The database itself decides which rows a user may see, so a mistake in one API route cannot show another organization's data.
+
+1. The backend connects as `app_api`. This login owns no tables and must obey the database's row-level security policies.
+2. `user_session(user_id)` in `app/core/database.py` opens a transaction and tells the database who is asking.
+3. The policies in `0001_accounts.sql` return only rows from that user's organizations. With no user set, no rows are returned.
+4. The user ID ends with the transaction, so the next request on the same connection cannot inherit it.
+
+The owner login, `postgres`, can bypass these policies. Only the scripts use it.
+
 ## Rules for new code
 
 1. The frontend shows numbers. It never calculates business metrics.
@@ -57,9 +71,9 @@ The same ID is sent in the `X-Request-ID` response header. For an unexpected cra
 3. Secrets stay in `backend/.env`. A variable starting with `NEXT_PUBLIC_` is visible to everyone who opens the site.
 4. Synthetic data is always labelled as synthetic.
 5. Each change is tested before it is committed.
+6. Every table with business data has row-level security and a check in `check_security.py`.
 
 ## Known limits
 
 - **No sign-in yet.** Anyone who can reach the server can call the health checks. Do not put the app online in this state.
-- **The backend uses the `postgres` database login.** That login can bypass the rules that will keep one business's data separate from another's. Phase 2 must replace it with a restricted login before any business table is used.
 - **One database serves development.** Create a separate Supabase project before real customers use the app.

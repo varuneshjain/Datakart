@@ -3,7 +3,7 @@
 import hashlib
 from pathlib import Path
 
-from app.core.database import get_engine
+from scripts.admin_database import get_admin_engine
 
 MIGRATIONS_DIR = Path(__file__).resolve().parents[2] / "database" / "migrations"
 
@@ -22,7 +22,7 @@ def main() -> None:
     if not files:
         raise SystemExit(f"No migration files found in {MIGRATIONS_DIR}")
 
-    connection = get_engine().raw_connection()
+    connection = get_admin_engine().raw_connection()
     try:
         with connection.cursor() as cursor:
             cursor.execute(CREATE_HISTORY)
