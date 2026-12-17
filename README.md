@@ -1,0 +1,105 @@
+# MarketMind AI
+
+Sales analytics for clothing businesses that sell on Amazon, Flipkart, Meesho, Myntra, Blinkit and Zepto.
+
+**Status: Phase 1 (project setup).** The app has a home page, an API and a database connection. There is no sign-in, sales data or analytics yet, and no marketplace is connected. The first version will use synthetic demo data and CSV or Excel files.
+
+## What you need
+
+- Windows 10 or 11
+- Node.js 22
+- Python 3.13
+- Git
+- A free [Supabase](https://supabase.com) project
+
+## First-time setup
+
+Run these in PowerShell from the `marketmind-ai` folder.
+
+**1. Backend**
+
+```powershell
+cd backend
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+Copy-Item .env.example .env
+cd ..
+```
+
+Open `backend\.env` and replace the `DATABASE_URL` value. In Supabase, go to **Connect > Direct > Session pooler**, copy the connection string, and put your database password in place of the placeholder, including its square brackets.
+
+If the password contains characters such as `@`, `#`, `/` or `%`, percent-encode them.
+
+**2. Frontend**
+
+```powershell
+cd frontend
+npm.cmd install
+cd ..
+```
+
+## Run the app
+
+```powershell
+.\dev.cmd
+```
+
+This opens one window for the backend and one for the frontend. Close both windows to stop the app.
+
+| Address | What it shows |
+|---|---|
+| http://localhost:3500 | The app |
+| http://127.0.0.1:8500/docs | API documentation |
+| http://127.0.0.1:8500/api/v1/health | Whether the backend is running |
+| http://127.0.0.1:8500/api/v1/health/database | Whether the database can be reached |
+
+## Run the checks
+
+```powershell
+cd backend
+.\.venv\Scripts\python.exe -m pytest
+cd ..\frontend
+npm.cmd run lint
+cd ..
+```
+
+The backend tests use a fake database address, so they cannot change real data.
+
+## Environment variables
+
+| Variable | Where | Required | Purpose |
+|---|---|---|---|
+| `APP_NAME` | `backend/.env` | No | Name shown in the API documentation |
+| `ENVIRONMENT` | `backend/.env` | Yes | `development`, `test` or `production` |
+| `DATABASE_URL` | `backend/.env` | Yes | Supabase session pooler connection string. **Secret.** |
+| `BACKEND_URL` | `frontend/.env.local` | No | Backend address. Default: `http://127.0.0.1:8500` |
+
+Git ignores `.env` files. Never put a real password in `.env.example`, in code or in a chat.
+
+## Folders
+
+| Folder | Contents |
+|---|---|
+| `frontend/` | Next.js website |
+| `backend/` | FastAPI server and its tests |
+| `database/` | Database migrations and starting data (Phase 2) |
+| `data/` | Synthetic demo data and import templates (Phase 2) |
+| `ml-engine/` | Machine learning jobs (Phase 6) |
+| `tests/` | Tests that cover the whole app (Phase 2) |
+| `docs/` | Project documentation |
+
+## Common problems
+
+| Message | Fix |
+|---|---|
+| `WinError 10013` or "address already in use" | Another window may already be running the server. Close it and try again. |
+| `No such file or directory` or "path does not exist" | Check that PowerShell is in the folder the command expects. |
+| `Field required` for `database_url` | `DATABASE_URL` is missing from `backend\.env`, or the file was not saved. |
+| `password authentication failed` | The password in `DATABASE_URL` is wrong, or belongs to another Supabase project. |
+| "Backend is not responding" on the home page | Start the backend, then press **Check again**. |
+
+## Documentation
+
+- [Architecture](docs/ARCHITECTURE.md)
+- [Tech stack](docs/TECH_STACK.md)
+- [Implementation plan](docs/IMPLEMENTATION_PLAN.md)
