@@ -19,6 +19,8 @@
 | Tests | pytest | 9.2.0 | Backend tests |
 | Tests | httpx2 | 2.18.1 | Calls the API inside tests |
 | Database | PostgreSQL on Supabase | Managed by Supabase | Hosted database, with sign-in added in Phase 2 |
+| Frontend | Recharts | 3.11 | Charts, first used in Phase 4 |
+| Frontend | Lucide Icons | 1.94 | Icons, first used in Phase 2 |
 
 **Stay on TypeScript 5.** When checked on 16/12/2026, TypeScript 7 was not supported by tools this project plans to use.
 
