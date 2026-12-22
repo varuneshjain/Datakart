@@ -31,7 +31,10 @@ from the demo CSV files and fails if any of them differ.
 ## Periods
 
 - Both the start and the end date are included.
-- Without dates, the dashboard shows the last 90 days that have data.
+- The quick periods (30 days, 90 days, 12 months, all data) count back from the last day that has data,
+  not from today, so demo data that ends in the past still shows a full period. The default is 90 days.
+- "All data" covers at most 3 years.
+- When a period starts or ends in the middle of a month, that month on the chart is only partly counted.
 - The change shown next to each number compares with the period of the same length just before it.
 
 ## Not included yet

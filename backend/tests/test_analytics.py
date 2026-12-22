@@ -70,6 +70,8 @@ def test_sales_needs_sign_in() -> None:
         ({"start": "2026-10-31", "end": "2026-10-01"}, "The end date is before the start date."),
         ({"start": "2026-10-01"}, "Give both a start and an end date, or neither."),
         ({"start": "2020-01-01", "end": "2026-01-01"}, "Choose a period of 3 years or less."),
+        ({"start": "2026-10-01", "end": "2026-10-31", "period": "30d"},
+         "Give either dates or a quick period, not both."),
     ],
 )
 def test_sales_rejects_bad_periods(signed_in, params, message) -> None:

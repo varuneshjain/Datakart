@@ -1,5 +1,5 @@
 from datetime import date, datetime, timedelta
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query
@@ -11,8 +11,9 @@ from app.core.database import user_session
 
 router = APIRouter(prefix="/api/v1", tags=["Analytics"])
 
-DEFAULT_DAYS = 90
 MAX_DAYS = 3 * 366
+# Quick periods, counted back from the last day that has data.
+PERIOD_DAYS = {"30d": 30, "90d": 90, "12m": 365, "all": MAX_DAYS}
 
 
 @router.get("/analytics/sales")
@@ -22,11 +23,15 @@ def sales(
     start: date | None = None,
     end: date | None = None,
     marketplace: Annotated[str | None, Query(pattern=r"^[a-z_]{2,30}$")] = None,
+    period: Literal["30d", "90d", "12m", "all"] | None = None,
 ) -> dict:
     """Sales numbers for one business and period. Dates are in IST and both are included.
 
-    Without dates, the period is the last 90 days that have data.
+    Give either start and end dates, or a quick period counted back from the
+    last day that has data. With neither, the period is the last 90 days with data.
     """
+    if period and (start or end):
+        raise HTTPException(status_code=400, detail="Give either dates or a quick period, not both.")
     if (start is None) != (end is None):
         raise HTTPException(status_code=400, detail="Give both a start and an end date, or neither.")
     if start and end and end < start:
@@ -48,13 +53,15 @@ def sales(
         found = data_range(session, organization_id)
         if start is None or end is None:
             end = found[1] if found else datetime.now(IST).date()
-            start = end - timedelta(days=DEFAULT_DAYS - 1)
+            start = end - timedelta(days=PERIOD_DAYS[period or "90d"] - 1)
+            if period == "all" and found:
+                start = max(start, found[0])
         report = sales_report(session, Filters(organization_id, start, end, marketplace))
 
     return {
         "is_demo": is_demo,
         "data_range": {"first_day": found[0].isoformat(), "last_day": found[1].isoformat()} if found else None,
-        "period": {"start": start.isoformat(), "end": end.isoformat()},
+        "period": {"start": start.isoformat(), "end": end.isoformat(), "quick": period},
         "marketplace": marketplace,
         **report,
     }

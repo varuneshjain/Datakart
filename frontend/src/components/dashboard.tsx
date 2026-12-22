@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { AppHeader, useSignOut } from "@/components/app-header";
+import { SalesOverview } from "@/components/overview/sales-overview";
 import { Alert, Button, TextField } from "@/components/ui";
 import { callApi, errorMessage, loadMe, SignedOutError, type Me } from "@/lib/api";
 
@@ -44,7 +45,7 @@ export function Dashboard() {
   return (
     <>
       <AppHeader />
-      <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-12">
+      <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-10">
         {state.kind === "loading" && (
           <p role="status" className="text-muted">
             Loading your account…
@@ -64,7 +65,7 @@ export function Dashboard() {
         )}
         {state.kind === "ready" &&
           (state.me.full_name && state.me.organizations.length > 0 ? (
-            <Welcome me={state.me} />
+            <Welcome me={state.me} onSignedOut={signOut} />
           ) : (
             <Setup me={state.me} onDone={reload} onError={handleError} />
           ))}
@@ -73,23 +74,54 @@ export function Dashboard() {
   );
 }
 
-function Welcome({ me }: { me: Me }) {
-  const organization = me.organizations[0];
+const CHOSEN_BUSINESS = "marketmind.business";
+
+function Welcome({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) {
+  const [chosenId, setChosenId] = useState(() => {
+    try {
+      return window.localStorage.getItem(CHOSEN_BUSINESS);
+    } catch {
+      return null;
+    }
+  });
+  const organization = me.organizations.find((item) => item.id === chosenId) ?? me.organizations[0];
+
+  function choose(id: string) {
+    setChosenId(id);
+    try {
+      window.localStorage.setItem(CHOSEN_BUSINESS, id);
+    } catch {
+      // Not remembering the choice is fine.
+    }
+  }
+
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-semibold">Welcome, {me.full_name}</h1>
-        <p className="mt-2 text-muted">
-          {organization.name} · {organization.role}
-        </p>
+    <div className="space-y-8">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="font-display text-3xl font-semibold">Welcome, {me.full_name}</h1>
+          <p className="mt-2 text-muted">
+            {organization.name} · {organization.role}
+          </p>
+        </div>
+        {me.organizations.length > 1 && (
+          <label className="text-sm">
+            <span className="block font-medium">Business</span>
+            <select
+              value={organization.id}
+              onChange={(event) => choose(event.target.value)}
+              className="mt-1 rounded-lg border border-line bg-white px-3 py-2"
+            >
+              {me.organizations.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
       </div>
-      <section className="rounded-xl border border-line bg-white p-6">
-        <h2 className="text-lg font-semibold">No sales data yet</h2>
-        <p className="mt-1 text-muted">
-          Demo data and CSV imports come in the next steps. Your dashboard will
-          fill in once data is added.
-        </p>
-      </section>
+      <SalesOverview key={organization.id} organization={organization} onSignedOut={onSignedOut} />
     </div>
   );
 }

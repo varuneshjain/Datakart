@@ -4,7 +4,7 @@ import type { ComponentProps, ReactNode } from "react";
 export function PageHeader({ children }: { children?: ReactNode }) {
   return (
     <header className="bg-navy text-white">
-      <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-6 py-4">
+      <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-4 sm:px-6">
         <Link href="/" className="flex items-center gap-3">
           <span
             aria-hidden="true"
@@ -12,9 +12,9 @@ export function PageHeader({ children }: { children?: ReactNode }) {
           >
             M
           </span>
-          <span className="text-lg font-semibold">MarketMind AI</span>
+          <span className="hidden text-lg font-semibold sm:inline">MarketMind AI</span>
         </Link>
-        <div className="flex items-center gap-3">{children}</div>
+        <div className="flex items-center gap-2 sm:gap-3">{children}</div>
       </div>
     </header>
   );
