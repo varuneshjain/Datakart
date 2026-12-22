@@ -55,6 +55,19 @@ In `frontend\.env.local`, put your project address and the `sb_publishable_` key
 
 In Supabase, under **Authentication > URL Configuration**, set **Site URL** to `http://localhost:3500` and add `http://localhost:3500/**` to **Redirect URLs**.
 
+## Load demo data (optional)
+
+From the `marketmind-ai` folder, after you have signed up and created a business:
+
+```powershell
+.\backend\.venv\Scripts\python.exe data\generator\generate.py
+cd backend
+.\.venv\Scripts\python.exe -m scripts.load_demo_data "Your business name"
+cd ..
+```
+
+Use a business that has no real data. Add `--replace` to load the demo data again.
+
 ## Run the app
 
 ```powershell

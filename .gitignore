@@ -45,3 +45,5 @@ desktop.ini
 
 # Logs
 *.log
+# Demo data files, made again by data/generator/generate.py
+data/synthetic/
