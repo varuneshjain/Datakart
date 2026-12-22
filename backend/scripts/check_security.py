@@ -6,7 +6,7 @@ The test users and organizations are never saved.
 from uuid import uuid4
 
 from sqlalchemy import Connection, text
-from sqlalchemy.exc import ProgrammingError
+from sqlalchemy.exc import DBAPIError
 
 from app.core.database import get_engine, user_session
 from scripts.admin_database import APP_ROLE, get_admin_engine
@@ -36,6 +36,29 @@ def check_login() -> None:
     check("Limited login owns no tables", owned == 0)
 
 
+def check_every_table_is_protected() -> None:
+    with get_engine().connect() as connection:
+        unprotected = connection.execute(
+            text(
+                "select c.relname from pg_class as c "
+                "join pg_namespace as n on n.oid = c.relnamespace "
+                "where n.nspname = 'app' and c.relkind = 'r' "
+                "and not c.relrowsecurity order by 1"
+            )
+        ).scalars().all()
+    check(
+        "Every table has row-level security"
+        + (f" (missing: {', '.join(unprotected)})" if unprotected else ""),
+        not unprotected,
+    )
+
+
+def act_as(connection: Connection, user: object) -> None:
+    connection.execute(
+        text("select set_config('app.user_id', :id, true)"), {"id": str(user)}
+    )
+
+
 def check_connection_reuse() -> None:
     question = text("select app.current_user_id()")
     user = uuid4()
@@ -51,7 +74,7 @@ def is_blocked(connection: Connection, statement: str, values: dict) -> bool:
     attempt = connection.begin_nested()
     try:
         changed = connection.execute(text(statement), values).rowcount
-    except ProgrammingError:
+    except DBAPIError:
         return True
     finally:
         attempt.rollback()
@@ -85,7 +108,23 @@ def check_isolation() -> None:
                     text("select app.create_organization('Security check')")
                 ).scalar_one()
 
+            # User A adds a product to A's organization.
+            act_as(connection, user_a)
+            product_a = connection.execute(
+                text(
+                    "with category as ("
+                    "  insert into app.categories (organization_id, name)"
+                    "  values (:org, 'Security check') returning id)"
+                    " insert into app.products"
+                    " (organization_id, category_id, style_code, name, data_source)"
+                    " select :org, id, 'CHECK-1', 'Security check', 'synthetic'"
+                    " from category returning id"
+                ),
+                {"org": organizations[user_a]},
+            ).scalar_one()
+
             # From here on, the connection acts as user B.
+            act_as(connection, user_b)
             seen = connection.execute(
                 text("select id from app.organizations")
             ).scalars().all()
@@ -117,12 +156,38 @@ def check_isolation() -> None:
                     other,
                 ),
             )
+            check(
+                "B cannot see A's products",
+                connection.execute(text("select count(*) from app.products")).scalar_one()
+                == 0,
+            )
+            check(
+                "B cannot add a product to A's organization",
+                is_blocked(
+                    connection,
+                    "insert into app.categories (organization_id, name) "
+                    "values (:org, 'Changed')",
+                    other,
+                ),
+            )
+            check(
+                "B cannot attach a size to A's product",
+                is_blocked(
+                    connection,
+                    "insert into app.product_variants (organization_id, product_id, "
+                    "sku, size, colour, mrp, data_source) values ((select id from "
+                    "app.organizations limit 1), :product, 'X', 'M', 'Blue', 1, "
+                    "'synthetic')",
+                    {"product": product_a},
+                ),
+            )
         finally:
             transaction.rollback()
 
 
 def main() -> None:
     check_login()
+    check_every_table_is_protected()
     check_connection_reuse()
     check_isolation()
     if failures:
