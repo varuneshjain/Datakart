@@ -1,7 +1,7 @@
 # MarketMind AI: Implementation Plan
 
-Status: **Phases 1 to 3 are complete. Phase 4 is next.**
-Written: 16/12/2026. Last updated: 17/12/2026.
+Status: **Phases 1 to 4 are complete. Phase 5 is next.**
+Written: 16/12/2026. Last updated: 22/12/2026.
 Scope: architecture, folder structure, roadmap, dependencies and acceptance criteria.
 
 Changes on 17/12/2026: development uses hosted Supabase instead of Docker (D4), migrations use a small Python script instead of the Supabase CLI, and sign-in, organizations and the app shell moved from Phase 1 to Phase 2.
@@ -377,9 +377,10 @@ Effort is a rough estimate in working days for one developer using Cursor. It is
 - [x] Import history with downloadable error report
 
 **Phase 4**
-- [ ] KPI module matching section 6, including the worked example as a test
-- [ ] Global date and marketplace filters
-- [ ] Overview and Sales pages with all four view states
+- [x] KPI module matching section 6, including the worked example as a test (definitions in [METRICS.md](METRICS.md); every number cross-checked with Pandas by `scripts/cross_check_sales.py`)
+- [x] Global date and marketplace filters, kept in the page address (quick periods on screen; any start and end date through the API)
+- [x] Overview and Sales pages with all four view states
+- [x] Faster read rules (migration 0004): the dashboard went from about 6.5 seconds to 0.3 seconds
 
 **Phase 5**
 - [ ] Best sellers, slow movers, high-margin and high-return lists

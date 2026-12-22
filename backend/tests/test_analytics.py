@@ -1,16 +1,15 @@
 from datetime import date, datetime, timezone
+from decimal import Decimal
 from uuid import UUID, uuid4
 
 import pytest
 from fastapi.testclient import TestClient
 
-from app.analytics.sales import Filters, months_between, summary
+from app.analytics.sales import EMPTY, Filters, months_between, summary
 from app.core.auth import User, get_current_user
 from app.main import app
 
 ORG = UUID("00000000-0000-0000-0000-000000000001")
-ZERO = {key: 0 for key in ("gross_sales", "refunds", "net_sales", "gst", "orders", "units",
-                           "returned_units", "delivered_units", "cancelled_units", "rto_units")}
 
 
 def test_period_uses_indian_midnight() -> None:
@@ -33,22 +32,51 @@ def test_months_cross_the_year_end() -> None:
 
 
 def test_summary_without_sales_has_no_averages() -> None:
-    result = summary(ZERO)
+    result = summary(EMPTY)
 
     assert result["net_sales"] == 0
     assert result["average_order_value"] is None
     assert result["return_rate"] is None
+    assert result["profit_margin"] is None
+    assert result["cancellation_rate"] is None
 
 
-def test_summary_calculations() -> None:
-    row = {**ZERO, "gross_sales": "10500.00", "refunds": "1050.00", "net_sales": "9450.00",
-           "gst": "450.00", "orders": 3, "units": 4, "returned_units": 1, "delivered_units": 3}
+def test_worked_example_from_the_plan() -> None:
+    """Section 6 of the plan: ₹1,199 at 5% GST, cost ₹450, fees ₹288.83."""
+    gst = Decimal(1199) * 5 / 105
+    row = {**EMPTY, "total_revenue": "1199.00", "gst": gst, "product_cost": "450.00",
+           "costed_net_sales": Decimal(1199) - gst, "item_expenses": "288.83", "consumer_revenue": "1199.00",
+           "total_orders": 1, "consumer_orders": 1, "consumer_orders_kept": 1, "units_sold": 1,
+           "delivered_units": 1, "shipped_units": 1}
 
     result = summary(row)
 
-    assert result["net_sales_excl_gst"] == 9000.00
-    assert result["average_order_value"] == 3500.00
-    assert result["return_rate"] == 33.3
+    assert result["gst"] == 57.10
+    assert result["net_sales"] == 1141.90
+    assert result["gross_profit"] == 691.90
+    assert result["net_profit"] == 403.07
+    assert result["profit_margin"] == 35.3
+    assert result["average_order_value"] == 1199.00
+
+
+def test_profit_is_hidden_where_costs_cannot_be_assigned() -> None:
+    row = {**EMPTY, "total_revenue": "1000", "costed_net_sales": "1000", "product_cost": "400"}
+
+    result = summary(row, None)
+
+    assert result["gross_profit"] == 600.00
+    assert result["net_profit"] is None
+
+
+def test_rates_use_the_plan_definitions() -> None:
+    row = {**EMPTY, "consumer_orders": 20, "consumer_orders_kept": 19, "shipped_units": 50, "rto_units": 2,
+           "delivered_units": 40, "returned_units": 5}
+
+    result = summary(row)
+
+    assert result["cancellation_rate"] == 5.0
+    assert result["rto_rate"] == 4.0
+    assert result["return_rate"] == 12.5
 
 
 @pytest.fixture

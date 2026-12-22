@@ -1,102 +1,212 @@
-"""Check the dashboard's sales numbers against an independent Pandas calculation.
+"""Check the dashboard's numbers against an independent Pandas calculation.
 
     .venv\\Scripts\\python.exe -m scripts.cross_check_sales "Business name"
 
-The business must hold the demo data. The SQL report is run exactly as the
-backend runs it (limited login, as the business owner). Pandas recalculates
-everything from the CSV files in data/synthetic. Every number must match.
+1. The worked example from docs/IMPLEMENTATION_PLAN.md (section 6) is added to a
+   temporary business, and the SQL must give exactly the plan's figures.
+2. The business must hold the demo data. The SQL report is run exactly as the
+   backend runs it (limited login, as the business owner). Pandas recalculates
+   everything from the CSV files in data/synthetic. Every number must match.
+
+Nothing is saved: everything happens inside one transaction that is undone.
 """
 
 import argparse
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
+from uuid import uuid4
 
 import pandas as pd
 from sqlalchemy import text
 
-from app.analytics.sales import TOP_PRODUCTS, Filters, months_between, sales_report
+from app.analytics.sales import RETURN_WINDOW_DAYS, TOP_PRODUCTS, Filters, months_between, sales_report
 from scripts.admin_database import APP_ROLE, get_admin_engine
 
 DATA_DIR = Path(__file__).resolve().parents[2] / "data" / "synthetic"
-MONEY = ("gross_sales", "refunds", "net_sales", "gst", "net_sales_excl_gst", "average_order_value")
-COUNTS = ("orders", "units", "returned_units", "delivered_units", "cancelled_units", "rto_units")
+MONEY = ("total_revenue", "returns_value", "rto_value", "gst", "net_sales", "product_cost", "gross_profit",
+         "expenses", "net_profit", "average_order_value")
+COUNTS = ("total_orders", "cancelled_orders", "units_sold", "returned_units", "delivered_units",
+          "shipped_units", "rto_units", "cancelled_units")
+RATES = ("gross_margin", "profit_margin", "cost_coverage", "cancellation_rate", "return_rate", "rto_rate")
 
 failures = 0
 compared = 0
 
 
-def load_items() -> pd.DataFrame:
-    def read(name: str) -> pd.DataFrame:
-        return pd.read_csv(DATA_DIR / f"{name}.csv", dtype=str, keep_default_na=False)
+def report(name: str, problems: list[str]) -> None:
+    global failures
+    print(f"{'PASS' if not problems else 'FAIL'}  {name}")
+    for problem in problems[:10]:
+        print("      ", problem)
+    failures += bool(problems)
 
+
+# ---------------------------------------------------------------- worked example
+
+def check_worked_example(connection) -> None:
+    """Section 6 of the plan: one ₹1,499 item sold for ₹1,199 with known costs."""
+    user = uuid4()
+    day = date(2026, 3, 10)
+    connection.execute(text("reset role"))
+    connection.execute(text("insert into auth.users (id) values (:id)"), {"id": user})
+    connection.execute(text(f"set local role {APP_ROLE}"))
+    connection.execute(text("select set_config('app.user_id', :id, true)"), {"id": str(user)})
+    connection.execute(text("insert into app.profiles (id, full_name) values (:id, 'Worked example')"), {"id": user})
+    org = connection.execute(text("select app.create_organization('Worked example')")).scalar_one()
+
+    def one(sql: str, **params):
+        return connection.execute(text(sql), {"org": org, **params}).scalar_one()
+
+    category = one("insert into app.categories (organization_id, name) values (:org, 'Kurtas') returning id")
+    product = one("insert into app.products (organization_id, category_id, style_code, name, data_source) "
+                  "values (:org, :c, 'WE-1', 'Worked example kurta', 'csv_import') returning id", c=category)
+    variant = one("insert into app.product_variants (organization_id, product_id, sku, size, colour, mrp, "
+                  "data_source) values (:org, :p, 'WE-1-M', 'M', 'Blue', 1499, 'csv_import') returning id",
+                  p=product)
+    one("insert into app.variant_costs (organization_id, variant_id, unit_cost, effective_from) "
+        "values (:org, :v, 450, '2025-01-01') returning id", v=variant)
+    order = one("insert into app.orders (organization_id, marketplace_id, external_order_id, order_type, "
+                "ordered_at, data_source) values (:org, 'myntra', 'WE-ORDER-1', 'consumer', :at, 'csv_import') "
+                "returning id", at=datetime(2026, 3, 10, 12, 0, tzinfo=timezone(timedelta(hours=5, minutes=30))))
+    item = one("insert into app.order_items (organization_id, order_id, variant_id, quantity, mrp, "
+               "unit_selling_price, gst_rate_percent, status, shipped_at, delivered_at) values "
+               "(:org, :o, :v, 1, 1499, 1199, 5, 'delivered', now(), now()) returning id", o=order, v=variant)
+    for kind, amount in (("commission", 203.83), ("shipping", 70.00), ("platform_fee", 15.00)):
+        one("insert into app.expenses (organization_id, expense_type, amount, incurred_on, marketplace_id, "
+            "order_item_id, data_source) values (:org, :k, :a, :d, 'myntra', :i, 'csv_import') returning id",
+            k=kind, a=amount, d=day, i=item)
+
+    totals = sales_report(connection, Filters(org, day, day))["totals"]
+    expected = {"total_revenue": 1199.00, "gst": 57.10, "net_sales": 1141.90, "gross_profit": 691.90,
+                "expenses": 288.83, "net_profit": 403.07, "profit_margin": 35.3}
+    problems = [f"{key}: plan says {value}, SQL gives {totals[key]}"
+                for key, value in expected.items() if totals[key] != value]
+    report("Worked example from the plan (net sales 1,141.90, net profit 403.07, margin 35.3%)", problems)
+
+
+# ---------------------------------------------------------------- demo data in Pandas
+
+def read(name: str) -> pd.DataFrame:
+    return pd.read_csv(DATA_DIR / f"{name}.csv", dtype=str, keep_default_na=False)
+
+
+def with_cost(frame: pd.DataFrame, day_column: str, costs: pd.DataFrame) -> pd.DataFrame:
+    """Add the unit cost that was in force on each row's day."""
+    frame = frame.assign(_day=pd.to_datetime(frame[day_column]).astype("datetime64[us]")).sort_values("_day")
+    joined = pd.merge_asof(frame, costs, left_on="_day", right_on="effective_from", by="variant_id",
+                           direction="backward")
+    return joined.drop(columns=["_day", "effective_from"])
+
+
+def load() -> dict:
     orders = read("orders")
     items = read("order_items")
     variants = read("product_variants")
     products = read("products")
     categories = read("categories").rename(columns={"name": "category"})
     returns = read("returns")
+    costs = read("variant_costs")
+    expenses = read("expenses")
+    snapshots = read("inventory_snapshots")
 
-    for column in ("quantity",):
-        items[column] = items[column].astype(int)
+    items["quantity"] = items["quantity"].astype(int)
     for column in ("unit_selling_price", "gst_rate_percent"):
         items[column] = items[column].astype(float)
     returns["quantity"] = returns["quantity"].astype(int)
     returns["refund_amount"] = returns["refund_amount"].astype(float)
+    costs["unit_cost"] = costs["unit_cost"].astype(float)
+    costs["effective_from"] = pd.to_datetime(costs["effective_from"]).astype("datetime64[us]")
+    costs = costs.sort_values("effective_from")[["variant_id", "effective_from", "unit_cost"]]
+    expenses["amount"] = expenses["amount"].astype(float)
+    expenses["incurred_on"] = pd.to_datetime(expenses["incurred_on"]).dt.date
+    snapshots["on_hand"] = snapshots["on_hand"].astype(int)
 
     # Indian time is UTC + 5:30 all year.
-    ordered_utc = pd.to_datetime(orders["ordered_at"], utc=True)
-    orders["order_day"] = (ordered_utc + pd.Timedelta(hours=5, minutes=30)).dt.date
+    orders["order_day"] = (pd.to_datetime(orders["ordered_at"], utc=True)
+                           + pd.Timedelta(hours=5, minutes=30)).dt.date
 
     back = returns.groupby("item_id").agg(returned_units=("quantity", "sum"), refund=("refund_amount", "sum"))
+    item_costs = expenses[expenses["order_item_id"] != ""].groupby("order_item_id")["amount"].sum()
     df = (
-        items.merge(orders[["order_id", "marketplace_id", "order_day"]], on="order_id")
+        items.merge(orders[["order_id", "marketplace_id", "order_type", "order_day"]], on="order_id")
         .merge(variants[["variant_id", "product_id"]], on="variant_id")
         .merge(products[["product_id", "category_id", "style_code", "name"]], on="product_id")
         .merge(categories[["category_id", "category"]], on="category_id")
         .merge(back, left_on="item_id", right_index=True, how="left")
+        .merge(item_costs.rename("item_expense"), left_on="item_id", right_index=True, how="left")
     )
     df["returned_units"] = df["returned_units"].fillna(0).astype(int)
     df["refund"] = df["refund"].fillna(0.0)
-    return df
+    df["item_expense"] = df["item_expense"].fillna(0.0)
+    df = with_cost(df, "order_day", costs)
+
+    linked = expenses[expenses["order_item_id"] != ""].merge(
+        df[["item_id", "order_day", "marketplace_id"]].rename(columns={"marketplace_id": "order_marketplace"}),
+        left_on="order_item_id", right_on="item_id")
+    snapshots = with_cost(snapshots.assign(day=pd.to_datetime(snapshots["snapshot_date"]).dt.date),
+                          "day", costs)
+    return {"items": df, "expenses": expenses, "linked": linked, "snapshots": snapshots}
 
 
-def summarise(df: pd.DataFrame) -> dict:
-    sold = df[~df["status"].isin(["cancelled", "rto"])]
-    value = sold["quantity"] * sold["unit_selling_price"]
-    gross = value.sum()
-    refunds = sold["refund"].sum()
-    gst = ((value - sold["refund"]) * sold["gst_rate_percent"] / (100 + sold["gst_rate_percent"])).sum()
-    orders = sold["order_id"].nunique()
+def summarise(df: pd.DataFrame, other: float | None) -> dict:
+    value = df["quantity"] * df["unit_selling_price"]
+    counted = ~df["status"].isin(["cancelled", "rto"])
+    gst_all = (value - df["refund"]) * df["gst_rate_percent"] / (100 + df["gst_rate_percent"])
+    total_revenue = value[df["status"] != "cancelled"].sum()
+    returns_value = df.loc[counted, "refund"].sum()
+    rto_value = value[df["status"] == "rto"].sum()
+    gst = gst_all[counted].sum()
+    net_sales = total_revenue - returns_value - rto_value - gst
+    costed = counted & df["unit_cost"].notna()
+    product_cost = ((df["quantity"] - df["returned_units"]) * df["unit_cost"])[costed].sum()
+    costed_net = (value - df["refund"] - gst_all)[costed].sum()
+    gross_profit = costed_net - product_cost
+    expenses = None if other is None else df["item_expense"].sum() + other
+    net_profit = None if expenses is None else gross_profit - expenses
+
+    consumer = df[df["order_type"] == "consumer"]
+    kept = consumer[consumer["status"] != "cancelled"]
+    consumer_orders = consumer["order_id"].nunique()
+    kept_orders = kept["order_id"].nunique()
     delivered = int(df.loc[df["status"].isin(["delivered", "returned"]), "quantity"].sum())
-    returned = int(sold["returned_units"].sum())
+    shipped = int(df.loc[df["status"].isin(["shipped", "delivered", "returned", "rto"]), "quantity"].sum())
+    returned = int(df.loc[counted, "returned_units"].sum())
+    rto_units = int(df.loc[df["status"] == "rto", "quantity"].sum())
+
+    def pct(part, whole):
+        return round(part * 100 / whole, 1) if whole else None
+
     return {
-        "gross_sales": gross,
-        "refunds": refunds,
-        "net_sales": gross - refunds,
-        "gst": gst,
-        "net_sales_excl_gst": gross - refunds - gst,
-        "average_order_value": gross / orders if orders else None,
-        "orders": orders,
-        "units": int(sold["quantity"].sum()),
-        "returned_units": returned,
-        "delivered_units": delivered,
+        "total_revenue": total_revenue, "returns_value": returns_value, "rto_value": rto_value, "gst": gst,
+        "net_sales": net_sales, "product_cost": product_cost, "gross_profit": gross_profit,
+        "gross_margin": pct(gross_profit, net_sales), "expenses": expenses, "net_profit": net_profit,
+        "profit_margin": None if net_profit is None else pct(net_profit, net_sales),
+        "cost_coverage": pct(costed_net, net_sales),
+        "total_orders": df["order_id"].nunique(),
+        "cancelled_orders": consumer_orders - kept_orders,
+        "cancellation_rate": pct(consumer_orders - kept_orders, consumer_orders),
+        "units_sold": int((df["quantity"] - df["returned_units"])[counted].sum()),
+        "average_order_value": ((kept["quantity"] * kept["unit_selling_price"]).sum() / kept_orders
+                                if kept_orders else None),
+        "returned_units": returned, "delivered_units": delivered, "return_rate": pct(returned, delivered),
+        "shipped_units": shipped, "rto_units": rto_units, "rto_rate": pct(rto_units, shipped),
         "cancelled_units": int(df.loc[df["status"] == "cancelled", "quantity"].sum()),
-        "rto_units": int(df.loc[df["status"] == "rto", "quantity"].sum()),
-        "return_rate": round(returned * 100 / delivered, 1) if delivered else None,
     }
 
 
-def same(expected: dict, actual: dict) -> list[str]:
+def differences(expected: dict, actual: dict | None) -> list[str]:
     global compared
+    if actual is None:
+        return ["missing in SQL"]
     wrong = []
-    for key in (*MONEY, *COUNTS, "return_rate"):
+    for key in (*MONEY, *COUNTS, *RATES):
         a, b = expected[key], actual[key]
         compared += 1
         if a is None or b is None:
             ok = a is None and b is None
         elif key in MONEY:
             ok = abs(a - b) <= 0.011
-        elif key == "return_rate":
+        elif key in RATES:
             ok = abs(a - b) <= 0.051
         else:
             ok = a == b
@@ -105,57 +215,99 @@ def same(expected: dict, actual: dict) -> list[str]:
     return wrong
 
 
-def compare(name: str, pairs: list[tuple[str, dict, dict | None]], extra: set | None = None) -> None:
-    global failures
-    problems = [f"{key}: in SQL but not in Pandas" for key in sorted(extra or ())]
-    for label, expected, actual in pairs:
-        if actual is None:
-            problems.append(f"{label}: missing in SQL")
-            continue
-        problems += [f"{label} {p}" for p in same(expected, actual)]
-    print(f"{'PASS' if not problems else 'FAIL'}  {name} ({len(pairs)} rows)")
-    for problem in problems[:10]:
-        print("      ", problem)
-    failures += bool(problems)
-
-
-def check_case(session, organization_id, df: pd.DataFrame, name: str, start: date, end: date,
+def check_case(connection, organization_id, data: dict, name: str, start: date, end: date, as_of: date,
                marketplace: str | None = None) -> None:
-    report = sales_report(session, Filters(organization_id, start, end, marketplace))
-    part = df[(df["order_day"] >= start) & (df["order_day"] <= end)]
-    if marketplace:
-        part = part[part["marketplace_id"] == marketplace]
-    if part.empty:
+    global compared
+    sql = sales_report(connection, Filters(organization_id, start, end, marketplace), as_of=as_of)
+    df = data["items"]
+
+    def part(first: date, last: date) -> pd.DataFrame:
+        rows = df[(df["order_day"] >= first) & (df["order_day"] <= last)]
+        return rows[rows["marketplace_id"] == marketplace] if marketplace else rows
+
+    def costs_between(first: date, last: date) -> pd.DataFrame:
+        rows = data["expenses"][data["expenses"]["order_item_id"] == ""]
+        rows = rows[(rows["incurred_on"] >= first) & (rows["incurred_on"] <= last)]
+        return rows[rows["marketplace_id"] == marketplace] if marketplace else rows
+
+    unlinked = costs_between(start, end)
+    now = part(start, end)
+    if now.empty:
         raise SystemExit(f"{name}: the demo data has no orders in this period. Check the CSV files.")
 
-    compare(f"{name}: totals", [("total", summarise(part), report["totals"])])
+    # Totals, including what only the totals have.
+    expected = summarise(now, unlinked["amount"].sum())
+    problems = differences(expected, sql["totals"])
+    days = (end - start).days + 1
+    before_start, before_end = start - timedelta(days=days), start - timedelta(days=1)
+    before = part(before_start, before_end)
+    if not before.empty:
+        earlier = summarise(before, costs_between(before_start, before_end)["amount"].sum())
+        problems += [f"previous period {p}" for p in differences(earlier, sql["previous_totals"])]
+        growth = round((expected["net_sales"] / earlier["net_sales"] - 1) * 100, 1)
+        compared += 1
+        if abs(growth - sql["totals"]["sales_growth"]) > 0.051:
+            problems.append(f"sales_growth: Pandas {growth}, SQL {sql['totals']['sales_growth']}")
 
-    sql_months = {row["month"]: row for row in report["by_month"]}
-    pairs = []
+    linked = data["linked"][(data["linked"]["order_day"] >= start) & (data["linked"]["order_day"] <= end)]
+    if marketplace:
+        linked = linked[linked["order_marketplace"] == marketplace]
+    by_type = pd.concat([linked[["expense_type", "amount"]], unlinked[["expense_type", "amount"]]]) \
+        .groupby("expense_type")["amount"].sum()
+    for kind, amount in by_type.items():
+        compared += 1
+        if abs(amount - sql["totals"]["expenses_by_type"].get(kind, -1)) > 0.011:
+            problems.append(f"{kind} costs: Pandas {amount:.2f}, SQL {sql['totals']['expenses_by_type'].get(kind)}")
+
+    if marketplace is None:
+        snaps = data["snapshots"]
+        snaps = snaps[(snaps["day"] >= start) & (snaps["day"] <= end)]
+        daily = (snaps["on_hand"] * snaps["unit_cost"]).groupby(snaps["day"]).sum()
+        turnover = round(expected["product_cost"] / daily.mean() * 365 / days, 1)
+        compared += 1
+        if turnover != sql["totals"]["inventory_turnover"]:
+            problems.append(f"inventory_turnover: Pandas {turnover}, SQL {sql['totals']['inventory_turnover']}")
+
+    open_from = as_of - timedelta(days=RETURN_WINDOW_DAYS)
+    compared += 1
+    if sql["provisional"] != (end > open_from):
+        problems.append("provisional flag is wrong")
+    report(f"{name}: totals, costs by type, growth, stock turnover", problems)
+
+    # By month: costs not tied to an item count in the month they were incurred.
+    problems = []
+    sql_months = {row["month"]: row for row in sql["by_month"]}
     for month in months_between(start, end):
-        rows = part[pd.to_datetime(part["order_day"]).dt.strftime("%Y-%m") == month.strftime("%Y-%m")]
-        pairs.append((month.strftime("%Y-%m"), summarise(rows), sql_months.get(month.strftime("%Y-%m"))))
-    compare(f"{name}: by month", pairs)
+        label = month.strftime("%Y-%m")
+        rows = now[pd.to_datetime(now["order_day"]).dt.strftime("%Y-%m") == label]
+        other = unlinked.loc[pd.to_datetime(unlinked["incurred_on"]).dt.strftime("%Y-%m") == label, "amount"].sum()
+        problems += [f"{label} {p}" for p in differences(summarise(rows, other), sql_months.get(label))]
+    report(f"{name}: by month ({len(sql_months)} months)", problems)
 
-    sql = {row["marketplace_id"]: row for row in report["by_marketplace"]}
-    pairs = [(key, summarise(rows), sql.get(key)) for key, rows in part.groupby("marketplace_id")]
-    compare(f"{name}: by marketplace", pairs, set(sql) - {key for key, _, _ in pairs})
+    problems = []
+    sql_markets = {row["marketplace_id"]: row for row in sql["by_marketplace"]}
+    for key, rows in now.groupby("marketplace_id"):
+        other = unlinked.loc[unlinked["marketplace_id"] == key, "amount"].sum()
+        problems += [f"{key} {p}" for p in differences(summarise(rows, other), sql_markets.get(key))]
+    problems += [f"{key}: in SQL but not in Pandas" for key in set(sql_markets) - set(now["marketplace_id"])]
+    report(f"{name}: by marketplace ({len(sql_markets)} marketplaces)", problems)
 
-    sql = {row["category"]: row for row in report["by_category"]}
-    pairs = [(key, summarise(rows), sql.get(key)) for key, rows in part.groupby("category")]
-    compare(f"{name}: by category", pairs, set(sql) - {key for key, _, _ in pairs})
+    problems = []
+    sql_categories = {row["category"]: row for row in sql["by_category"]}
+    for key, rows in now.groupby("category"):
+        problems += [f"{key} {p}" for p in differences(summarise(rows, None), sql_categories.get(key))]
+    problems += [f"{key}: in SQL but not in Pandas" for key in set(sql_categories) - set(now["category"])]
+    report(f"{name}: by category ({len(sql_categories)} categories)", problems)
 
-    by_product = sorted(
-        ((key, summarise(rows)) for key, rows in part.groupby("style_code")),
-        key=lambda item: (-round(item[1]["net_sales"], 2), item[0]),
-    )[:TOP_PRODUCTS]
-    sql_order = [row["style_code"] for row in report["top_products"]]
-    order_ok = sql_order == [key for key, _ in by_product]
-    print(f"{'PASS' if order_ok else 'FAIL'}  {name}: top {TOP_PRODUCTS} products are the same, in the same order")
-    global failures
-    failures += not order_ok
-    sql = {row["style_code"]: row for row in report["top_products"]}
-    compare(f"{name}: top products", [(key, numbers, sql.get(key)) for key, numbers in by_product])
+    ranked = sorted(((key, summarise(rows, None)) for key, rows in now.groupby("style_code")),
+                    key=lambda item: (-round(item[1]["net_sales"], 2), item[0]))[:TOP_PRODUCTS]
+    sql_products = {row["style_code"]: row for row in sql["top_products"]}
+    problems = []
+    if [row["style_code"] for row in sql["top_products"]] != [key for key, _ in ranked]:
+        problems.append("the top products are not the same, or not in the same order")
+    for key, numbers in ranked:
+        problems += [f"{key} {p}" for p in differences(numbers, sql_products.get(key))]
+    report(f"{name}: top {TOP_PRODUCTS} products", problems)
 
 
 def main() -> None:
@@ -163,11 +315,15 @@ def main() -> None:
     parser.add_argument("business", help="Name of the business that holds the demo data")
     business = parser.parse_args().business
 
-    df = load_items()
-    first, last = min(df["order_day"]), max(df["order_day"])
+    data = load()
+    days = data["items"]["order_day"]
+    first, last = min(days), max(days)
     with get_admin_engine().connect() as connection:
         transaction = connection.begin()
         try:
+            check_worked_example(connection)
+            connection.execute(text("reset role"))
+
             found = connection.execute(
                 text("select id from app.organizations where name = :name"), {"name": business}
             ).scalars().all()
@@ -183,30 +339,30 @@ def main() -> None:
                 text("select count(*) from app.orders where organization_id = :org and data_source = 'synthetic'"),
                 {"org": organization_id},
             ).scalar_one()
-            if demo_orders != df["order_id"].nunique():
+            if demo_orders != data["items"]["order_id"].nunique():
                 raise SystemExit(
                     f"This business has {demo_orders} demo orders, the CSV files have "
-                    f"{df['order_id'].nunique()}. Load the demo data again with --replace."
+                    f"{data['items']['order_id'].nunique()}. Load the demo data again with --replace."
                 )
 
             # Run the report exactly as the backend does.
             connection.execute(text(f"set local role {APP_ROLE}"))
             connection.execute(text("select set_config('app.user_id', :id, true)"), {"id": str(owner)})
 
-            check_case(connection, organization_id, df, "Whole demo period", first, last)
-            check_case(connection, organization_id, df, "Last 90 days", last - timedelta(days=89), last)
+            check_case(connection, organization_id, data, "Whole demo period", first, last, last)
+            check_case(connection, organization_id, data, "Last 90 days", last - timedelta(days=89), last, last)
             month_end = date(last.year, last.month, 1) - timedelta(days=1)
-            check_case(connection, organization_id, df, "One month, Myntra only",
-                       date(month_end.year, month_end.month, 1), month_end, "myntra")
-            check_case(connection, organization_id, df, "Blinkit purchase orders",
-                       first, last, "blinkit")
+            check_case(connection, organization_id, data, "One month, Myntra only",
+                       date(month_end.year, month_end.month, 1), month_end, last, "myntra")
+            check_case(connection, organization_id, data, "Last 12 months, Blinkit purchase orders",
+                       last - timedelta(days=364), last, last, "blinkit")
         finally:
             transaction.rollback()
 
     print(f"\nCompared {compared:,} numbers.")
     if failures:
         raise SystemExit(f"{failures} check(s) failed. Do not trust the dashboard until this is fixed.")
-    print("All checks passed. SQL and Pandas agree.")
+    print("All checks passed. SQL and Pandas agree, and the worked example matches the plan.")
 
 
 if __name__ == "__main__":

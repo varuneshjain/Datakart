@@ -56,7 +56,8 @@ def sales(
             start = end - timedelta(days=PERIOD_DAYS[period or "90d"] - 1)
             if period == "all" and found:
                 start = max(start, found[0])
-        report = sales_report(session, Filters(organization_id, start, end, marketplace))
+        report = sales_report(session, Filters(organization_id, start, end, marketplace),
+                              as_of=found[1] if found else None)
 
     return {
         "is_demo": is_demo,

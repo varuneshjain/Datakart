@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { AppHeader, useSignOut } from "@/components/app-header";
 import { SalesOverview } from "@/components/overview/sales-overview";
+import { SalesAnalytics } from "@/components/sales/sales-analytics";
 import { Alert, Button, TextField } from "@/components/ui";
 import { callApi, errorMessage, loadMe, SignedOutError, type Me } from "@/lib/api";
 
@@ -13,7 +14,7 @@ type State =
   | { kind: "ready"; me: Me };
 
 
-export function Dashboard() {
+export function Dashboard({ view = "overview" }: { view?: "overview" | "sales" }) {
   const [state, setState] = useState<State>({ kind: "loading" });
   const signOut = useSignOut();
 
@@ -65,7 +66,7 @@ export function Dashboard() {
         )}
         {state.kind === "ready" &&
           (state.me.full_name && state.me.organizations.length > 0 ? (
-            <Welcome me={state.me} onSignedOut={signOut} />
+            <Welcome me={state.me} view={view} onSignedOut={signOut} />
           ) : (
             <Setup me={state.me} onDone={reload} onError={handleError} />
           ))}
@@ -76,7 +77,15 @@ export function Dashboard() {
 
 const CHOSEN_BUSINESS = "marketmind.business";
 
-function Welcome({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) {
+function Welcome({
+  me,
+  view,
+  onSignedOut,
+}: {
+  me: Me;
+  view: "overview" | "sales";
+  onSignedOut: () => void;
+}) {
   const [chosenId, setChosenId] = useState(() => {
     try {
       return window.localStorage.getItem(CHOSEN_BUSINESS);
@@ -121,7 +130,11 @@ function Welcome({ me, onSignedOut }: { me: Me; onSignedOut: () => void }) {
           </label>
         )}
       </div>
-      <SalesOverview key={organization.id} organization={organization} onSignedOut={onSignedOut} />
+      {view === "overview" ? (
+        <SalesOverview key={organization.id} organization={organization} onSignedOut={onSignedOut} />
+      ) : (
+        <SalesAnalytics key={organization.id} organization={organization} onSignedOut={onSignedOut} />
+      )}
     </div>
   );
 }

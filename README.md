@@ -2,7 +2,7 @@
 
 Sales analytics for clothing businesses that sell on Amazon, Flipkart, Meesho, Myntra, Blinkit and Zepto.
 
-**Status: Phase 3 complete (imports).** People can create an account, set up their business, and upload products and orders from CSV or Excel files. There are no analytics yet, and no marketplace is connected. The first version will use synthetic demo data and CSV or Excel files.
+**Status: Phase 4 complete (sales and profit dashboard).** People can create an account, set up their business, upload products and orders from CSV or Excel files, and see sales, profit, returns and costs on the Overview and Sales pages. No marketplace is connected yet. The first version will use synthetic demo data and CSV or Excel files.
 
 ## What you need
 
@@ -103,6 +103,14 @@ The backend tests use a fake database address, so they cannot change real data.
 
 After any change to the database rules, also run `.\.venv\Scripts\python.exe -m scripts.check_security` in `backend`. It checks on the real database that organizations cannot see each other's data, and saves nothing.
 
+After any change to how numbers are calculated, run this in `backend`, with the name of the business that holds the demo data:
+
+```powershell
+.\.venv\Scripts\python.exe -m scripts.cross_check_sales "Business name"
+```
+
+It recalculates every dashboard number with Pandas, checks the worked example from the plan, and saves nothing.
+
 ## Change the database
 
 Add a new numbered file in `database/migrations`, such as `0002_products.sql`, then run `.\.venv\Scripts\python.exe -m scripts.migrate` in `backend`. Never edit a file that has already been applied.
@@ -149,3 +157,4 @@ Git ignores `.env` files. Never put a real password in `.env.example`, in code o
 - [Architecture](docs/ARCHITECTURE.md)
 - [Tech stack](docs/TECH_STACK.md)
 - [Implementation plan](docs/IMPLEMENTATION_PLAN.md)
+- [How the numbers are calculated](docs/METRICS.md)

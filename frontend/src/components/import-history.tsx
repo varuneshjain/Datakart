@@ -84,7 +84,7 @@ export function ImportHistory({ organizationId, refresh }: { organizationId: str
       {!uploads && !error && <p role="status" className="text-muted">Loading uploads…</p>}
       {uploads?.length === 0 && <p className="text-muted">No files uploaded yet.</p>}
       {uploads && uploads.length > 0 && (
-        <div className="overflow-x-auto rounded-xl border border-line bg-white">
+        <div className="relative overflow-x-auto rounded-xl border border-line bg-white">
           <table className="w-full text-left text-sm">
             <thead className="bg-canvas">
               <tr>

@@ -242,7 +242,7 @@ function ResultPanel({
       {result.errors.length > 0 && (
         <div className="space-y-2">
           <h3 className="font-semibold">Problems</h3>
-          <div className="max-h-80 overflow-auto rounded-lg border border-line">
+          <div className="relative max-h-80 overflow-auto rounded-lg border border-line">
             <table className="w-full text-left text-sm">
               <thead className="sticky top-0 bg-canvas">
                 <tr>

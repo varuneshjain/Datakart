@@ -46,3 +46,13 @@ export function dayLabel(day: string): string {
   const [year, month, date] = day.split("-");
   return `${Number(date)} ${months[Number(month) - 1]} ${year}`;
 }
+
+/** 12.3% — or "Not available" when the number cannot be worked out (for example, nothing to divide by). */
+export function percent(value: number | null): string {
+  return value === null ? "Not available" : `${value.toFixed(1)}%`;
+}
+
+/** Shorter form for tables: "–" instead of "Not available". */
+export function percentCell(value: number | null): string {
+  return value === null ? "–" : `${value.toFixed(1)}%`;
+}

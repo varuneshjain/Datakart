@@ -1,5 +1,5 @@
 import type { Numbers, SalesReport } from "@/lib/analytics";
-import { count, dayLabel, rupees } from "@/lib/format";
+import { count, dayLabel, percent, rupees } from "@/lib/format";
 
 type Card = {
   label: string;
@@ -7,68 +7,68 @@ type Card = {
   detail: string;
   now: number | null;
   before: number | null;
-  /** Return rate: a rise is bad, and it changes in points, not percent. */
+  /** For rates a rise is shown in points, and for some a rise is bad. */
   lowerIsBetter?: boolean;
   points?: boolean;
 };
 
-function cards(now: Numbers, before: Numbers): Card[] {
+function cards(now: SalesReport["totals"], before: Numbers): Card[] {
   return [
     {
       label: "Net sales",
       value: rupees(now.net_sales),
-      detail: `${rupees(now.gross_sales)} sold − ${rupees(now.refunds)} refunded`,
+      detail: "After returns, RTO and GST",
       now: now.net_sales,
       before: before.net_sales,
     },
     {
+      label: "Net profit",
+      value: now.net_profit === null ? "Not available" : rupees(now.net_profit),
+      detail: `Profit margin ${percent(now.profit_margin)}`,
+      now: now.net_profit,
+      before: before.net_profit,
+    },
+    {
       label: "Orders",
-      value: count(now.orders),
-      detail: `${count(now.cancelled_units + now.rto_units)} units cancelled or RTO`,
-      now: now.orders,
-      before: before.orders,
+      value: count(now.total_orders),
+      detail: `Cancellation rate ${percent(now.cancellation_rate)}`,
+      now: now.total_orders,
+      before: before.total_orders,
     },
     {
       label: "Units sold",
-      value: count(now.units),
-      detail: "Cancelled and RTO units not counted",
-      now: now.units,
-      before: before.units,
+      value: count(now.units_sold),
+      detail: "Cancelled, returned and RTO units not counted",
+      now: now.units_sold,
+      before: before.units_sold,
     },
     {
       label: "Average order value",
-      value: now.average_order_value === null ? "–" : rupees(now.average_order_value),
-      detail: "Sales before refunds ÷ orders",
+      value: now.average_order_value === null ? "Not available" : rupees(now.average_order_value),
+      detail: "Customer orders only, not purchase orders",
       now: now.average_order_value,
       before: before.average_order_value,
     },
     {
       label: "Return rate",
-      value: now.return_rate === null ? "–" : `${now.return_rate.toFixed(1)}%`,
+      value: percent(now.return_rate),
       detail: `${count(now.returned_units)} of ${count(now.delivered_units)} delivered units`,
       now: now.return_rate,
       before: before.return_rate,
       lowerIsBetter: true,
       points: true,
     },
-    {
-      label: "Net sales without GST",
-      value: rupees(now.net_sales_excl_gst),
-      detail: `GST inside net sales: ${rupees(now.gst)}`,
-      now: now.net_sales_excl_gst,
-      before: before.net_sales_excl_gst,
-    },
   ];
 }
 
 function Change({ card }: { card: Card }) {
   const { now, before } = card;
-  if (now === null || before === null || (!card.points && before === 0)) {
-    return <p className="text-xs text-muted">No earlier data to compare</p>;
+  if (now === null || before === null || (!card.points && before <= 0)) {
+    return <p className="text-xs text-muted">No earlier period to compare</p>;
   }
   const change = card.points ? now - before : ((now - before) / before) * 100;
   const rounded = Math.round(change * 10) / 10;
-  if (rounded === 0) return <p className="text-xs text-muted">No change</p>;
+  if (rounded === 0) return <p className="text-xs text-muted">Same as before</p>;
   const up = rounded > 0;
   const good = up !== Boolean(card.lowerIsBetter);
   return (
@@ -80,11 +80,21 @@ function Change({ card }: { card: Card }) {
 }
 
 export function Kpis({ report }: { report: SalesReport }) {
+  const { totals } = report;
   const previous = `${dayLabel(report.previous_period.start)} – ${dayLabel(report.previous_period.end)}`;
+  const small = [
+    { label: "Total revenue", value: rupees(totals.total_revenue) },
+    { label: "Gross profit", value: `${rupees(totals.gross_profit)} (${percent(totals.gross_margin)})` },
+    { label: "RTO rate", value: percent(totals.rto_rate) },
+    {
+      label: "Stock turnover",
+      value: totals.inventory_turnover === null ? "Not available" : `${totals.inventory_turnover.toFixed(1)}× a year`,
+    },
+  ];
   return (
-    <section aria-label="Key numbers">
+    <section aria-label="Key numbers" className="space-y-4">
       <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {cards(report.totals, report.previous_totals).map((card) => (
+        {cards(totals, report.previous_totals).map((card) => (
           <li key={card.label} className="rounded-xl border border-line bg-white p-5">
             <p className="text-sm text-muted">{card.label}</p>
             <p className="mt-1 font-display text-2xl font-semibold tabular-nums">{card.value}</p>
@@ -95,7 +105,20 @@ export function Kpis({ report }: { report: SalesReport }) {
           </li>
         ))}
       </ul>
-      <p className="mt-2 text-xs text-muted">Changes compare with {previous}, a period of the same length.</p>
+      <dl className="grid gap-x-6 gap-y-3 rounded-xl border border-line bg-white p-5 sm:grid-cols-2 lg:grid-cols-4">
+        {small.map((item) => (
+          <div key={item.label}>
+            <dt className="text-xs text-muted">{item.label}</dt>
+            <dd className="mt-0.5 font-medium tabular-nums">{item.value}</dd>
+          </div>
+        ))}
+      </dl>
+      <p className="text-xs text-muted">
+        Changes compare with {previous}, a period of the same length.
+        {report.marketplace && " Stock turnover needs all marketplaces, because stock is shared."}
+        {totals.cost_coverage !== null && totals.cost_coverage < 100 &&
+          ` Product cost is known for ${percent(totals.cost_coverage)} of net sales, so profit covers only that part.`}
+      </p>
     </section>
   );
 }
