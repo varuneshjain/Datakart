@@ -123,6 +123,21 @@ def check_isolation() -> None:
                 {"org": organizations[user_a]},
             ).scalar_one()
 
+            check(
+                "A can see A's own product",
+                connection.execute(text("select count(*) from app.products")).scalar_one() == 1,
+            )
+
+            # With no signed-in user, nothing is visible.
+            connection.execute(text("select set_config('app.user_id', '', true)"))
+            check(
+                "Without a signed-in user, no business data is visible",
+                connection.execute(text(
+                    "select (select count(*) from app.products) + (select count(*) from app.orders)"
+                    " + (select count(*) from app.order_items)"
+                )).scalar_one() == 0,
+            )
+
             # From here on, the connection acts as user B.
             act_as(connection, user_b)
             seen = connection.execute(
@@ -160,6 +175,14 @@ def check_isolation() -> None:
                 "B cannot see A's products",
                 connection.execute(text("select count(*) from app.products")).scalar_one()
                 == 0,
+            )
+            check(
+                "B cannot see A's orders or sales",
+                connection.execute(text(
+                    "select (select count(*) from app.orders where organization_id = :org)"
+                    " + (select count(*) from app.order_items where organization_id = :org)"
+                    " + (select count(*) from app.returns where organization_id = :org)"
+                ), other).scalar_one() == 0,
             )
             check(
                 "B cannot add a product to A's organization",
