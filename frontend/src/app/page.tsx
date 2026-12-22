@@ -1,4 +1,7 @@
+import Link from "next/link";
+
 import { BackendStatus } from "@/components/backend-status";
+import { PageHeader } from "@/components/ui";
 
 const marketplaces = [
   "Amazon",
@@ -12,17 +15,17 @@ const marketplaces = [
 export default function HomePage() {
   return (
     <>
-      <header className="bg-navy text-white">
-        <div className="mx-auto flex max-w-5xl items-center gap-3 px-6 py-4">
-          <span
-            aria-hidden="true"
-            className="flex size-9 items-center justify-center rounded-lg bg-accent font-semibold text-navy"
-          >
-            M
-          </span>
-          <span className="text-lg font-semibold">MarketMind AI</span>
-        </div>
-      </header>
+      <PageHeader>
+        <Link href="/sign-in" className="text-sm font-medium hover:underline">
+          Sign in
+        </Link>
+        <Link
+          href="/sign-up"
+          className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-navy hover:bg-accent/90"
+        >
+          Create account
+        </Link>
+      </PageHeader>
 
       <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-16">
         <h1 className="max-w-2xl text-4xl font-semibold tracking-tight sm:text-5xl">

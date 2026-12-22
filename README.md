@@ -2,7 +2,7 @@
 
 Sales analytics for clothing businesses that sell on Amazon, Flipkart, Meesho, Myntra, Blinkit and Zepto.
 
-**Status: Phase 2 (accounts and data).** The app has a home page, an API and database tables for users and organizations. There is no sign-in screen, sales data or analytics yet, and no marketplace is connected. The first version will use synthetic demo data and CSV or Excel files.
+**Status: Phase 2 (accounts and data).** People can create an account, sign in and set up their business. There is no sales data or analytics yet, and no marketplace is connected. The first version will use synthetic demo data and CSV or Excel files.
 
 ## What you need
 
@@ -47,8 +47,13 @@ The last command must end with `All checks passed.`
 ```powershell
 cd frontend
 npm.cmd install
+Copy-Item .env.example .env.local
 cd ..
 ```
+
+In `frontend\.env.local`, put your project address and the `sb_publishable_` key from Supabase **Connect**.
+
+In Supabase, under **Authentication > URL Configuration**, set **Site URL** to `http://localhost:3500` and add `http://localhost:3500/**` to **Redirect URLs**.
 
 ## Run the app
 
@@ -92,6 +97,8 @@ Add a new numbered file in `database/migrations`, such as `0002_products.sql`, t
 | `DATABASE_URL` | `backend/.env` | Yes | Limited login used by the backend. Written by `setup_app_login`. **Secret.** |
 | `MIGRATION_DATABASE_URL` | `backend/.env` | For scripts | Owner login from the Supabase session pooler. Never put it on a web server. **Secret.** |
 | `SUPABASE_URL` | `backend/.env` | Yes | Project address, such as `https://abc123.supabase.co`. Not a secret. |
+| `NEXT_PUBLIC_SUPABASE_URL` | `frontend/.env.local` | Yes | Project address. Not a secret. |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | `frontend/.env.local` | Yes | Key starting `sb_publishable_`. Not a secret. Never use an `sb_secret_` key here. |
 | `BACKEND_URL` | `frontend/.env.local` | No | Backend address. Default: `http://127.0.0.1:8500` |
 
 Git ignores `.env` files. Never put a real password in `.env.example`, in code or in a chat.
