@@ -2,7 +2,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, SecretStr
+from pydantic import AfterValidator, SecretStr, StringConstraints
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
@@ -24,6 +24,11 @@ def check_database_url(value: SecretStr) -> SecretStr:
 DatabaseUrl = Annotated[SecretStr, AfterValidator(check_database_url)]
 
 
+SupabaseUrl = Annotated[
+    str, StringConstraints(pattern=r"^https://[a-z0-9-]+\.supabase\.co$")
+]
+
+
 class Settings(BaseSettings):
     """Backend settings, read from environment variables or backend/.env."""
 
@@ -38,6 +43,11 @@ class Settings(BaseSettings):
     app_name: str = "MarketMind AI API"
     environment: Literal["development", "test", "production"]
     database_url: DatabaseUrl
+    supabase_url: SupabaseUrl
+
+    @property
+    def auth_url(self) -> str:
+        return f"{self.supabase_url}/auth/v1"
 
 
 @lru_cache

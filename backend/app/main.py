@@ -6,6 +6,7 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.api.v1 import accounts
 from app.core.config import get_settings
 from app.core.database import check_connection
 from app.core.errors import add_error_handling
@@ -20,6 +21,7 @@ app = FastAPI(
     version=APP_VERSION,
 )
 add_error_handling(app)
+app.include_router(accounts.router)
 
 
 class HealthResponse(BaseModel):

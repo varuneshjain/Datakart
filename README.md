@@ -26,7 +26,7 @@ Copy-Item .env.example .env
 cd ..
 ```
 
-Open `backend\.env` and replace the `MIGRATION_DATABASE_URL` value. In Supabase, go to **Connect > Direct > Session pooler**, copy the connection string, and put your database password in place of the placeholder, including its square brackets.
+Open `backend\.env` and replace the `MIGRATION_DATABASE_URL` value, and set `SUPABASE_URL` to your project's address. For the first value, in Supabase, go to **Connect > Direct > Session pooler**, copy the connection string, and put your database password in place of the placeholder, including its square brackets.
 
 If the password contains characters such as `@`, `#`, `/` or `%`, percent-encode them.
 
@@ -91,6 +91,7 @@ Add a new numbered file in `database/migrations`, such as `0002_products.sql`, t
 | `ENVIRONMENT` | `backend/.env` | Yes | `development`, `test` or `production` |
 | `DATABASE_URL` | `backend/.env` | Yes | Limited login used by the backend. Written by `setup_app_login`. **Secret.** |
 | `MIGRATION_DATABASE_URL` | `backend/.env` | For scripts | Owner login from the Supabase session pooler. Never put it on a web server. **Secret.** |
+| `SUPABASE_URL` | `backend/.env` | Yes | Project address, such as `https://abc123.supabase.co`. Not a secret. |
 | `BACKEND_URL` | `frontend/.env.local` | No | Backend address. Default: `http://127.0.0.1:8500` |
 
 Git ignores `.env` files. Never put a real password in `.env.example`, in code or in a chat.

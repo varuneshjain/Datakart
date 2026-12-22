@@ -29,6 +29,8 @@ The browser talks only to the Next.js address. Next.js forwards every `/api/v1/`
 | `scripts/migrate.py` | Applies new files from `database/migrations`, once each |
 | `scripts/setup_app_login.py` | Creates the backend's limited database login |
 | `scripts/check_security.py` | Checks on the real database that organizations stay separate |
+| `app/core/auth.py` | Checks login tokens and finds out who is asking |
+| `app/api/v1/accounts.py` | The signed-in user's name and organizations |
 | `app/core/errors.py` | Gives every request an ID and every error the same format |
 
 ### Error format
@@ -53,6 +55,15 @@ The same ID is sent in the `X-Request-ID` response header. For an unexpected cra
 | `src/app/globals.css` | Colours. Change a colour here and it changes everywhere. |
 | `src/components/backend-status.tsx` | Shows whether the backend is running, with a retry button |
 
+## Signing in
+
+1. Supabase checks the user's password and gives the browser a signed login token.
+2. The browser sends that token with each request.
+3. `app/core/auth.py` checks the signature with Supabase's public keys, and checks that the token has not expired and was issued for this project.
+4. A route that needs a user takes a `CurrentUser` argument. Without a valid token, the answer is always 401.
+
+The app never sees or stores passwords.
+
 ## Keeping organizations separate
 
 The database itself decides which rows a user may see, so a mistake in one API route cannot show another organization's data.
@@ -75,5 +86,5 @@ The owner login, `postgres`, can bypass these policies. Only the scripts use it.
 
 ## Known limits
 
-- **No sign-in yet.** Anyone who can reach the server can call the health checks. Do not put the app online in this state.
+- **No sign-in page yet.** The backend can check logins, but there is no page to create one. Do not put the app online in this state.
 - **One database serves development.** Create a separate Supabase project before real customers use the app.

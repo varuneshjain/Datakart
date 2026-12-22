@@ -5,6 +5,7 @@ from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
+from sqlalchemy.exc import OperationalError
 from starlette.exceptions import HTTPException
 from starlette.middleware.base import RequestResponseEndpoint
 
@@ -99,6 +100,20 @@ def add_error_handling(app: FastAPI) -> None:
             code="invalid_input",
             message="Some of the information sent is not valid.",
             details=details,
+        )
+
+    @app.exception_handler(OperationalError)
+    async def handle_database_error(
+        request: Request, error: OperationalError
+    ) -> JSONResponse:
+        logger.error(
+            "Database error, request_id=%s: %s", request.state.request_id, error
+        )
+        return build_error(
+            request,
+            status_code=503,
+            code="service_unavailable",
+            message="The database is not available right now. Please try again.",
         )
 
     @app.exception_handler(Exception)
