@@ -50,7 +50,7 @@ export function BackendStatus() {
   }
 
   return (
-    <section className="mt-6 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-line bg-white p-6">
+    <section className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-line bg-white p-6">
       <p role="status" className="flex items-center gap-3 font-medium">
         <span
           aria-hidden="true"
