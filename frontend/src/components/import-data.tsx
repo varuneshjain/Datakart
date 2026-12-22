@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { AppHeader, useSignOut } from "@/components/app-header";
+import { ImportHistory } from "@/components/import-history";
 import { Alert } from "@/components/ui";
 import { callApi, errorMessage, loadMe, SignedOutError, type Organization } from "@/lib/api";
 
@@ -45,6 +46,7 @@ export function ImportData() {
   const [result, setResult] = useState<Result | null>(null);
   const [busy, setBusy] = useState<"checking" | "saving" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [saves, setSaves] = useState(0);
   const fileInput = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -81,6 +83,7 @@ export function ImportData() {
     try {
       const response = await callApi("/api/v1/imports", { method: "POST", body: form }, UPLOAD_SECONDS);
       setResult(await response.json());
+      if (!preview) setSaves((count) => count + 1);
     } catch (problem) {
       if (problem instanceof SignedOutError) void signOut();
       else setError(errorMessage(problem));
@@ -186,6 +189,8 @@ export function ImportData() {
             )}
           </>
         )}
+
+        {organization && <ImportHistory organizationId={organization.id} refresh={saves} />}
       </main>
     </>
   );

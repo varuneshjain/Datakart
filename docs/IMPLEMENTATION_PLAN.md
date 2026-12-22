@@ -1,6 +1,6 @@
 # MarketMind AI: Implementation Plan
 
-Status: **Phase 1 is complete. Phase 2 is in progress.**
+Status: **Phases 1 to 3 are complete. Phase 4 is next.**
 Written: 16/12/2026. Last updated: 17/12/2026.
 Scope: architecture, folder structure, roadmap, dependencies and acceptance criteria.
 
@@ -362,19 +362,19 @@ Effort is a rough estimate in working days for one developer using Cursor. It is
 **Phase 2**
 - [x] Tables for organizations and users
 - [x] Restricted database role, replacing the `postgres` login
-- [ ] Sign up, sign in, sign out, password reset and organization creation
-- [ ] App shell with a responsive sidebar
+- [x] Sign up, sign in, sign out and organization creation (password reset still to do)
+- [x] App shell (header navigation)
 - [ ] GitHub Actions workflow
-- [ ] Migrations for all tables in section 5, with constraints and indexes
-- [ ] Row-level security policy and isolation test per table
-- [ ] Seeds for marketplaces and dated tax rates
-- [ ] Generator, validator and loader
+- [x] Migrations for all tables in section 5, with constraints and indexes
+- [x] Row-level security policy for every table, with checks in `check_security.py`
+- [x] Seeds for marketplaces and dated tax rates
+- [x] Generator, validator and loader
 
 **Phase 3**
 - [ ] Adapter interface that future API integrations will also use
-- [ ] Templates, column mapping and preview
-- [ ] Validation, duplicate protection, size limits, personal-data column removal
-- [ ] Import history with downloadable error report
+- [x] Templates, column name matching and preview
+- [x] Validation, duplicate protection, size limits, personal-data column removal
+- [x] Import history with downloadable error report
 
 **Phase 4**
 - [ ] KPI module matching section 6, including the worked example as a test

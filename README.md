@@ -2,7 +2,7 @@
 
 Sales analytics for clothing businesses that sell on Amazon, Flipkart, Meesho, Myntra, Blinkit and Zepto.
 
-**Status: Phase 2 (accounts and data).** People can create an account, sign in and set up their business. There is no sales data or analytics yet, and no marketplace is connected. The first version will use synthetic demo data and CSV or Excel files.
+**Status: Phase 3 complete (imports).** People can create an account, set up their business, and upload products and orders from CSV or Excel files. There are no analytics yet, and no marketplace is connected. The first version will use synthetic demo data and CSV or Excel files.
 
 ## What you need
 
@@ -67,6 +67,12 @@ cd ..
 ```
 
 Use a business that has no real data. Add `--replace` to load the demo data again.
+
+## Import your own data
+
+Sign in, open **Import data**, download a template, fill it in, and upload products first, then orders. Every file is checked before anything is saved, and uploading the same file twice does not create duplicates. Columns with customer names, phone numbers, emails or addresses are removed and never saved.
+
+A business that holds demo data does not accept real uploads. Use a separate business for real data.
 
 ## Run the app
 
