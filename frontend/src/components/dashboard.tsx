@@ -1,67 +1,20 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
-import { Alert, Button, PageHeader, TextField } from "@/components/ui";
-import { createClient } from "@/lib/supabase/client";
+import { AppHeader, useSignOut } from "@/components/app-header";
+import { Alert, Button, TextField } from "@/components/ui";
+import { callApi, errorMessage, loadMe, SignedOutError, type Me } from "@/lib/api";
 
-type Organization = { id: string; name: string; role: string };
-type Me = {
-  email: string | null;
-  full_name: string | null;
-  organizations: Organization[];
-};
 type State =
   | { kind: "loading" }
   | { kind: "error"; message: string }
   | { kind: "ready"; me: Me };
 
-class SignedOutError extends Error {}
-
-/** Calls the backend with the signed-in user's login token. */
-async function callApi(path: string, init: RequestInit = {}): Promise<Response> {
-  const { data } = await createClient().auth.getSession();
-  const token = data.session?.access_token;
-  if (!token) throw new SignedOutError();
-
-  const response = await fetch(path, {
-    ...init,
-    headers: {
-      ...init.headers,
-      Authorization: `Bearer ${token}`,
-      "Content-Type": "application/json",
-    },
-    signal: AbortSignal.timeout(10000),
-  });
-  if (response.status === 401) throw new SignedOutError();
-  if (!response.ok) {
-    const body = await response.json().catch(() => null);
-    throw new Error(body?.message ?? "Something went wrong. Please try again.");
-  }
-  return response;
-}
-
-async function loadMe(): Promise<Me> {
-  return (await callApi("/api/v1/me")).json();
-}
-
-function errorMessage(error: unknown): string {
-  if (error instanceof Error && error.name !== "TimeoutError" && error.message) {
-    return error.message;
-  }
-  return "The server did not respond. Check that the backend is running.";
-}
 
 export function Dashboard() {
-  const router = useRouter();
   const [state, setState] = useState<State>({ kind: "loading" });
-
-  const signOut = useCallback(async () => {
-    await createClient().auth.signOut();
-    router.replace("/sign-in");
-    router.refresh();
-  }, [router]);
+  const signOut = useSignOut();
 
   const handleError = useCallback(
     (error: unknown) => {
@@ -90,15 +43,7 @@ export function Dashboard() {
 
   return (
     <>
-      <PageHeader>
-        <button
-          type="button"
-          onClick={signOut}
-          className="rounded-md border border-white/30 px-3 py-1.5 text-sm hover:bg-white/10"
-        >
-          Sign out
-        </button>
-      </PageHeader>
+      <AppHeader />
       <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-12">
         {state.kind === "loading" && (
           <p role="status" className="text-muted">
