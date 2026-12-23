@@ -23,8 +23,8 @@ function NavLinks({ query = "" }: { query?: string }) {
           key={link.href}
           href={link.keepsFilters && query ? `${link.href}?${query}` : link.href}
           aria-current={path === link.href ? "page" : undefined}
-          className={`rounded-md px-2.5 py-1.5 text-sm sm:px-3 ${
-            path === link.href ? "bg-white/15 font-medium" : "hover:bg-white/10"
+          className={`rounded-full px-3.5 py-2.5 text-sm sm:px-4 ${
+            path === link.href ? "bg-navy font-semibold text-white" : "bg-white hover:bg-accent-soft"
           }`}
         >
           {link.label}
@@ -57,7 +57,7 @@ export function AppHeader() {
   const signOut = useSignOut();
   return (
     <PageHeader>
-      <nav aria-label="App" className="flex items-center gap-1">
+      <nav aria-label="App" className="flex flex-wrap items-center gap-1.5">
         <Suspense fallback={<NavLinks />}>
           <NavLinksWithFilters />
         </Suspense>
@@ -65,7 +65,7 @@ export function AppHeader() {
       <button
         type="button"
         onClick={signOut}
-        className="rounded-md border border-white/30 px-3 py-1.5 text-sm hover:bg-white/10"
+        className="rounded-full border border-line bg-white px-4 py-2.5 text-sm hover:bg-accent-soft"
       >
         Sign out
       </button>

@@ -78,15 +78,15 @@ export function ImportHistory({ organizationId, refresh }: { organizationId: str
   }
 
   return (
-    <section className="space-y-3">
-      <h2 className="text-xl font-semibold">Upload history</h2>
+    <section className="pop space-y-4 rounded-[28px] bg-white p-6">
+      <h2 className="font-display text-xl font-semibold">Upload history</h2>
       {error && <Alert>{error}</Alert>}
       {!uploads && !error && <p role="status" className="text-muted">Loading uploads…</p>}
       {uploads?.length === 0 && <p className="text-muted">No files uploaded yet.</p>}
       {uploads && uploads.length > 0 && (
-        <div className="relative overflow-x-auto rounded-xl border border-line bg-white">
+        <div className="relative overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="bg-canvas">
+            <thead className="text-xs text-muted">
               <tr>
                 <th scope="col" className="px-4 py-3 font-medium">Uploaded</th>
                 <th scope="col" className="px-4 py-3 font-medium">File</th>
@@ -118,7 +118,7 @@ export function ImportHistory({ organizationId, refresh }: { organizationId: str
                         type="button"
                         onClick={() => void download(upload)}
                         disabled={downloading === upload.id}
-                        className="rounded-md border border-line px-3 py-1.5 text-sm font-medium whitespace-nowrap hover:bg-accent-soft disabled:opacity-60"
+                        className="rounded-full border border-line px-4 py-2 text-sm font-medium whitespace-nowrap hover:bg-accent-soft disabled:opacity-60"
                       >
                         {downloading === upload.id ? "Preparing…" : "Download problems"}
                       </button>

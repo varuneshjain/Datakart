@@ -13,6 +13,14 @@
   --color-muted: #52617a;
   --font-sans: var(--font-inter);
   --font-display: var(--font-space-grotesk);
+  --color-rust: #a3401b;
+  --color-rust-soft: #f08a4b;
+  --color-teal: #0e6464;
+  --color-teal-soft: #46c2b8;
+  --color-amber: #f4c653;
+  --color-amber-ink: #3d2900;
+  --color-indigo: #1f3b73;
+  --color-indigo-soft: #7c9be0;
 }
 
 body {
@@ -59,6 +67,15 @@ body {
   .reveal { animation-name: rise; animation-fill-mode: both; animation-duration: 1ms; }
 }
 
+/* App pages: tiles pop in, and grow a little on hover. */
+@keyframes pop {
+  from { opacity: 0; transform: scale(0.96); }
+}
+.pop { animation: pop 0.6s cubic-bezier(0.2, 0.8, 0.2, 1.15) both; }
+.tile { transition: transform 0.25s ease; }
+.tile:hover { transform: scale(1.012); }
+
 @media (prefers-reduced-motion: reduce) {
-  .rise, .bob, .marquee, .grow, .drain, .drift, .reveal { animation: none; }
+  .rise, .bob, .marquee, .grow, .drain, .drift, .reveal, .pop { animation: none; }
+  .tile:hover { transform: none; }
 }

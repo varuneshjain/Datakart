@@ -22,6 +22,9 @@ type Result = {
   removed_personal_columns: string[];
 };
 
+/** The chosen template's tile takes a bento colour. */
+const TILE_COLOURS = { products: "bg-teal text-white", orders: "bg-rust text-white" };
+
 const TEMPLATES: Record<Template, { title: string; text: string; file: string }> = {
   products: {
     title: "Products",
@@ -102,10 +105,11 @@ export function ImportData() {
   return (
     <>
       <AppHeader />
-      <main className="mx-auto w-full max-w-5xl flex-1 space-y-8 px-6 py-12">
+      <main className="mx-auto w-full max-w-6xl flex-1 space-y-8 px-4 pt-4 pb-12 sm:px-6">
         <div>
-          <h1 className="text-3xl font-semibold">Import data</h1>
-          <p className="mt-2 text-muted">
+          <p className="text-sm font-semibold tracking-wide text-muted uppercase">Import data</p>
+          <h1 className="mt-1 font-display text-3xl font-bold sm:text-4xl">Bring in your sales</h1>
+          <p className="mt-2 max-w-2xl text-muted">
             Upload a CSV or Excel file. We check every row and show you the result before anything is saved.
           </p>
         </div>
@@ -125,12 +129,12 @@ export function ImportData() {
         {canImport && (
           <>
             <fieldset className="grid gap-4 sm:grid-cols-2">
-              <legend className="mb-3 text-sm font-medium">1. What are you uploading?</legend>
+              <legend className="mb-3 font-display text-lg font-semibold">1. What are you uploading?</legend>
               {(Object.keys(TEMPLATES) as Template[]).map((key) => (
                 <label
                   key={key}
-                  className={`flex cursor-pointer gap-3 rounded-xl border bg-white p-5 ${
-                    template === key ? "border-navy ring-2 ring-accent-soft" : "border-line"
+                  className={`pop tile flex min-h-36 cursor-pointer gap-3 rounded-[28px] p-6 ${
+                    template === key ? TILE_COLOURS[key] : "bg-white"
                   }`}
                 >
                   <input
@@ -139,12 +143,14 @@ export function ImportData() {
                     value={key}
                     checked={template === key}
                     onChange={() => reset(key)}
-                    className="mt-1 size-4 accent-navy"
+                    className="mt-1.5 size-4 accent-navy"
                   />
                   <span className="space-y-1">
-                    <span className="block font-semibold">{TEMPLATES[key].title}</span>
-                    <span className="block text-sm text-muted">{TEMPLATES[key].text}</span>
-                    <a href={TEMPLATES[key].file} download className="inline-block text-sm font-medium text-navy underline">
+                    <span className="block font-display text-xl font-semibold">{TEMPLATES[key].title}</span>
+                    <span className={`block text-sm ${template === key ? "opacity-90" : "text-muted"}`}>
+                      {TEMPLATES[key].text}
+                    </span>
+                    <a href={TEMPLATES[key].file} download className="inline-block pt-1 text-sm font-semibold underline">
                       Download template
                     </a>
                   </span>
@@ -152,9 +158,10 @@ export function ImportData() {
               ))}
             </fieldset>
 
-            <form onSubmit={check} className="space-y-4 rounded-xl border border-line bg-white p-6">
+            <form onSubmit={check} className="pop space-y-5 rounded-[28px] bg-white p-6">
               <label className="block">
-                <span className="text-sm font-medium">2. Choose a file (.csv or .xlsx, up to 5 MB)</span>
+                <span className="font-display text-lg font-semibold">2. Choose a file</span>
+                <span className="block text-sm text-muted">.csv or .xlsx, up to 5 MB</span>
                 <input
                   ref={fileInput}
                   type="file"
@@ -165,13 +172,13 @@ export function ImportData() {
                     setResult(null);
                     setError(null);
                   }}
-                  className="mt-2 block w-full text-sm file:mr-4 file:rounded-md file:border-0 file:bg-accent-soft file:px-4 file:py-2 file:font-medium file:text-navy"
+                  className="mt-3 block w-full text-sm file:mr-4 file:rounded-full file:border-0 file:bg-accent-soft file:px-5 file:py-2.5 file:font-semibold file:text-navy"
                 />
               </label>
               <button
                 type="submit"
                 disabled={!file || busy !== null}
-                className="rounded-md bg-navy px-5 py-2.5 font-medium text-white disabled:opacity-60"
+                className="rounded-full bg-navy px-6 py-3 font-semibold text-white hover:bg-navy/90 disabled:opacity-60"
               >
                 {busy === "checking" ? "Checking…" : "3. Check file"}
               </button>
@@ -210,27 +217,28 @@ function ResultPanel({
   onAnother: () => void;
 }) {
   const newRows = result.saved ? result.rows_saved : result.rows_ready - result.rows_already_saved;
+  const problemRows = new Set(result.errors.map((e) => e.row)).size;
   const stats = [
-    ["Rows in file", result.rows_read],
-    [result.saved ? "Rows saved" : "Ready to save", newRows],
-    ["Already saved before", result.rows_already_saved],
-    ["Rows with problems", new Set(result.errors.map((e) => e.row)).size],
+    ["Rows in file", result.rows_read, "bg-indigo text-white"],
+    [result.saved ? "Rows saved" : "Ready to save", newRows, "bg-teal text-white"],
+    ["Already saved before", result.rows_already_saved, "bg-amber text-amber-ink"],
+    ["Rows with problems", problemRows, problemRows > 0 ? "bg-rust text-white" : "bg-canvas"],
   ] as const;
 
   return (
-    <section aria-live="polite" className="space-y-5 rounded-xl border border-line bg-white p-6">
-      <h2 className="text-xl font-semibold">{result.saved ? "Upload saved" : "Check result"}</h2>
+    <section aria-live="polite" className="pop space-y-5 rounded-[28px] bg-white p-6">
+      <h2 className="font-display text-xl font-semibold">{result.saved ? "Upload saved" : "Check result"}</h2>
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {stats.map(([label, value]) => (
-          <div key={label} className="rounded-lg bg-canvas p-4">
-            <dt className="text-sm text-muted">{label}</dt>
-            <dd className="mt-1 text-2xl font-semibold">{value.toLocaleString("en-IN")}</dd>
+        {stats.map(([label, value, colours]) => (
+          <div key={label} className={`rounded-2xl p-4 ${colours}`}>
+            <dt className="text-sm opacity-90">{label}</dt>
+            <dd className="mt-1 font-display text-3xl font-bold tabular-nums">{value.toLocaleString("en-IN")}</dd>
           </div>
         ))}
       </dl>
 
       {result.removed_personal_columns.length > 0 && (
-        <p className="rounded-md bg-accent-soft px-3 py-2 text-sm">
+        <p className="rounded-2xl bg-accent-soft px-4 py-3 text-sm">
           These columns hold personal details, so they were removed and will not be saved:{" "}
           <strong>{result.removed_personal_columns.join(", ")}</strong>
         </p>
@@ -242,7 +250,7 @@ function ResultPanel({
       {result.errors.length > 0 && (
         <div className="space-y-2">
           <h3 className="font-semibold">Problems</h3>
-          <div className="relative max-h-80 overflow-auto rounded-lg border border-line">
+          <div className="relative max-h-80 overflow-auto rounded-2xl border border-line">
             <table className="w-full text-left text-sm">
               <thead className="sticky top-0 bg-canvas">
                 <tr>
@@ -276,7 +284,7 @@ function ResultPanel({
             type="button"
             onClick={onSave}
             disabled={busy !== null}
-            className="rounded-md bg-navy px-5 py-2.5 font-medium text-white disabled:opacity-60"
+            className="rounded-full bg-navy px-6 py-3 font-semibold text-white hover:bg-navy/90 disabled:opacity-60"
           >
             {busy === "saving" ? "Saving…" : `Save ${newRows.toLocaleString("en-IN")} ${newRows === 1 ? "row" : "rows"}`}
           </button>
@@ -290,7 +298,7 @@ function ResultPanel({
         <button
           type="button"
           onClick={onAnother}
-          className="rounded-md border border-line px-5 py-2.5 font-medium hover:bg-accent-soft"
+          className="rounded-full border border-line bg-white px-6 py-3 font-semibold hover:bg-accent-soft"
         >
           Upload another file
         </button>

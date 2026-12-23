@@ -3,18 +3,18 @@ import type { ComponentProps, ReactNode } from "react";
 
 export function PageHeader({ children }: { children?: ReactNode }) {
   return (
-    <header className="bg-navy text-white">
-      <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-4 sm:px-6">
+    <header>
+      <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-5 sm:px-6">
         <Link href="/" className="flex items-center gap-3">
           <span
             aria-hidden="true"
-            className="flex size-9 items-center justify-center rounded-lg bg-accent font-semibold text-navy"
+            className="flex size-10 items-center justify-center rounded-xl bg-navy font-display text-xl font-bold text-white"
           >
             M
           </span>
-          <span className="hidden text-lg font-semibold sm:inline">MarketMind AI</span>
+          <span className="hidden font-display text-xl font-semibold sm:inline">MarketMind AI</span>
         </Link>
-        <div className="flex items-center gap-2 sm:gap-3">{children}</div>
+        <div className="flex flex-wrap items-center gap-2">{children}</div>
       </div>
     </header>
   );
@@ -29,7 +29,7 @@ export function TextField({
       <span className="text-sm font-medium">{label}</span>
       <input
         {...props}
-        className="mt-1 block w-full rounded-md border border-line bg-white px-3 py-2 outline-none focus:border-accent focus:ring-2 focus:ring-accent-soft"
+        className="mt-1.5 block w-full rounded-2xl border border-line bg-canvas px-4 py-3 outline-none focus:border-accent focus:bg-white focus:ring-4 focus:ring-accent-soft"
       />
     </label>
   );
@@ -39,7 +39,7 @@ export function Button(props: ComponentProps<"button">) {
   return (
     <button
       {...props}
-      className="w-full rounded-md bg-navy px-4 py-2.5 font-medium text-white hover:bg-navy/90 disabled:opacity-60"
+      className="w-full rounded-full bg-navy px-5 py-3.5 font-semibold text-white hover:bg-navy/90 disabled:opacity-60"
     />
   );
 }
@@ -48,7 +48,7 @@ export function Alert({ children }: { children: ReactNode }) {
   return (
     <p
       role="alert"
-      className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-800"
+      className="rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800"
     >
       {children}
     </p>

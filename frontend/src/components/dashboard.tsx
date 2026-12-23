@@ -46,7 +46,7 @@ export function Dashboard({ view = "overview" }: { view?: "overview" | "sales" }
   return (
     <>
       <AppHeader />
-      <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-10">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-4 pt-2 pb-12 sm:px-6">
         {state.kind === "loading" && (
           <p role="status" className="text-muted">
             Loading your account…
@@ -58,7 +58,7 @@ export function Dashboard({ view = "overview" }: { view?: "overview" | "sales" }
             <button
               type="button"
               onClick={reload}
-              className="rounded-md border border-line bg-white px-4 py-2 text-sm font-medium hover:bg-accent-soft"
+              className="rounded-full border border-line bg-white px-5 py-2.5 text-sm font-semibold hover:bg-accent-soft"
             >
               Try again
             </button>
@@ -105,21 +105,19 @@ function Welcome({
   }
 
   return (
-    <div className="space-y-8">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h1 className="font-display text-3xl font-semibold">Welcome, {me.full_name}</h1>
-          <p className="mt-2 text-muted">
-            {organization.name} · {organization.role}
-          </p>
-        </div>
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-muted">
+          Welcome, <span className="font-semibold text-navy">{me.full_name}</span> · {organization.name} ·{" "}
+          {organization.role}
+        </p>
         {me.organizations.length > 1 && (
-          <label className="text-sm">
-            <span className="block font-medium">Business</span>
+          <label className="flex items-center gap-2 text-sm">
+            <span className="font-medium">Business</span>
             <select
               value={organization.id}
               onChange={(event) => choose(event.target.value)}
-              className="mt-1 rounded-lg border border-line bg-white px-3 py-2"
+              className="rounded-full border border-line bg-white px-4 py-2.5"
             >
               {me.organizations.map((item) => (
                 <option key={item.id} value={item.id}>
@@ -173,10 +171,10 @@ function Setup({
   }
 
   return (
-    <div className="max-w-md rounded-xl border border-line bg-white p-8">
+    <div className="pop max-w-md rounded-[28px] bg-white p-8">
       <form onSubmit={handleSubmit} className="space-y-5">
         <div>
-          <h1 className="text-2xl font-semibold">Set up your account</h1>
+          <h1 className="font-display text-3xl font-bold">Set up your account</h1>
           <p className="mt-1 text-muted">Signed in as {me.email}</p>
         </div>
         <TextField

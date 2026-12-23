@@ -1,19 +1,30 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
 import { COST_NAMES, type Numbers, type SalesReport } from "@/lib/analytics";
 import { count, dayLabel, monthLabel, percentCell, rupees, shortMonth, shortRupees } from "@/lib/format";
 
-const BAR = "#257de0";
+const BAR = "#1f3b73";
+const PROVISIONAL = "#a3401b";
 const GRID = "#e6ebf2";
 const AXIS_TEXT = "#52617a";
 
-export function Panel({ title, note, children }: { title: string; note?: string; children: ReactNode }) {
+export function Panel({
+  title,
+  note,
+  children,
+  className = "",
+}: {
+  title: string;
+  note?: string;
+  children: ReactNode;
+  className?: string;
+}) {
   return (
-    <section className="min-w-0 rounded-xl border border-line bg-white p-5">
-      <h3 className="font-semibold">{title}</h3>
+    <section className={`pop min-w-0 rounded-[28px] bg-white p-6 ${className}`}>
+      <h2 className="font-display text-xl font-semibold">{title}</h2>
       {note && <p className="mt-0.5 text-xs text-muted">{note}</p>}
       <div className="mt-4">{children}</div>
     </section>
@@ -92,12 +103,15 @@ function partialMonths(report: SalesReport): string {
   const notes = [];
   if (!start.endsWith("-01")) notes.push(`${monthLabel(start.slice(0, 7))} counts from ${dayLabel(start)}.`);
   if (Number(end.slice(8)) !== lastDay) notes.push(`${monthLabel(end.slice(0, 7))} counts up to ${dayLabel(end)}.`);
-  return [...notes, "Hover a bar to see profit and orders."].join(" ");
+  const provisional = report.by_month.some((month) => month.provisional)
+    ? "Rust bars are provisional: returns can still arrive."
+    : "";
+  return [...notes, provisional, "Hover a bar to see profit and orders."].filter(Boolean).join(" ");
 }
 
-export function MonthlyChart({ report }: { report: SalesReport }) {
+export function MonthlyChart({ report, className }: { report: SalesReport; className?: string }) {
   return (
-    <Panel title="Net sales by month" note={partialMonths(report)}>
+    <Panel title="Net sales by month" note={partialMonths(report)} className={className}>
       <div className="h-72">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={report.by_month} margin={{ top: 8, right: 8, bottom: 0, left: 8 }}>
@@ -118,15 +132,12 @@ export function MonthlyChart({ report }: { report: SalesReport }) {
               axisLine={false}
               width={64}
             />
-            <Tooltip content={<MonthTip />} cursor={{ fill: "#eef3f9" }} />
-            <Bar
-              dataKey="net_sales"
-              name="Net sales"
-              fill={BAR}
-              radius={[4, 4, 0, 0]}
-              maxBarSize={44}
-              isAnimationActive={false}
-            />
+            <Tooltip content={<MonthTip />} cursor={{ fill: "#eef3f9", radius: 12 }} />
+            <Bar dataKey="net_sales" name="Net sales" radius={[10, 10, 4, 4]} maxBarSize={48} isAnimationActive={false}>
+              {report.by_month.map((month) => (
+                <Cell key={month.month} fill={month.provisional ? PROVISIONAL : BAR} />
+              ))}
+            </Bar>
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -301,5 +312,33 @@ export function TopProducts({ rows }: { rows: SalesReport["top_products"] }) {
         </table>
       </div>
     </Panel>
+  );
+}
+
+/** The navy tile: the five categories with the largest net sales. */
+export function TopCategories({ report, className = "" }: { report: SalesReport; className?: string }) {
+  const rows = report.by_category.slice(0, 5);
+  const largest = Math.max(...rows.map((row) => row.net_sales), 1);
+  return (
+    <section className={`pop min-w-0 rounded-[28px] bg-navy p-6 text-white ${className}`}>
+      <h2 className="font-display text-xl font-semibold">Top categories</h2>
+      <p className="mt-0.5 text-xs text-white/75">By net sales</p>
+      <ol className="mt-5 space-y-4">
+        {rows.map((row) => (
+          <li key={row.category}>
+            <div className="flex justify-between gap-3 text-sm">
+              <span>{row.category}</span>
+              <strong className="tabular-nums">{shortRupees(row.net_sales)}</strong>
+            </div>
+            <div className="mt-1.5 h-1.5 rounded-full bg-white/15">
+              <div
+                className="h-full rounded-full bg-amber"
+                style={{ width: `${Math.max((row.net_sales / largest) * 100, 0)}%` }}
+              />
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }

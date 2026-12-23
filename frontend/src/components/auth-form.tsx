@@ -82,7 +82,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
   if (sentTo) {
     return (
       <div className="space-y-3">
-        <h1 className="text-2xl font-semibold">Check your email</h1>
+        <h1 className="font-display text-3xl font-bold">Check your email</h1>
         <p className="text-muted">
           We sent a confirmation link to <strong>{sentTo}</strong>. Open it on
           this computer to finish creating your account.
@@ -96,7 +96,7 @@ export function AuthForm({ mode }: { mode: Mode }) {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5">
-      <h1 className="text-2xl font-semibold">{t.title}</h1>
+      <h1 className="font-display text-3xl font-bold">{t.title}</h1>
       {error && <Alert>{error}</Alert>}
       <TextField
         label="Email"

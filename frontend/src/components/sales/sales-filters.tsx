@@ -12,16 +12,18 @@ export function SalesFilters({
   onChange: (next: { period?: QuickPeriod; marketplace?: string }) => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-3">
-      <div role="group" aria-label="Period" className="flex rounded-lg border border-line bg-white p-1">
+    <div className="flex flex-wrap items-center gap-2">
+      <div role="group" aria-label="Period" className="flex flex-wrap gap-2">
         {QUICK_PERIODS.map((item) => (
           <button
             key={item.id}
             type="button"
             aria-pressed={period === item.id}
             onClick={() => onChange({ period: item.id })}
-            className={`rounded-md px-3 py-1.5 text-sm ${
-              period === item.id ? "bg-navy font-medium text-white" : "text-muted hover:bg-accent-soft"
+            className={`rounded-full border px-4 py-2.5 text-sm ${
+              period === item.id
+                ? "border-navy bg-navy font-semibold text-white"
+                : "border-line bg-white hover:bg-accent-soft"
             }`}
           >
             {item.label}
@@ -33,7 +35,7 @@ export function SalesFilters({
         <select
           value={marketplace}
           onChange={(event) => onChange({ marketplace: event.target.value })}
-          className="rounded-lg border border-line bg-white px-3 py-2 text-sm"
+          className="rounded-full border border-line bg-white px-4 py-2.5 text-sm"
         >
           <option value="">All marketplaces</option>
           {MARKETPLACES.map((item) => (

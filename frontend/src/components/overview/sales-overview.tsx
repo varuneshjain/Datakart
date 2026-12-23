@@ -1,6 +1,6 @@
 "use client";
 
-import { MonthlyChart, RevenueToProfit } from "@/components/overview/charts";
+import { MarketplaceTable, MonthlyChart, RevenueToProfit, TopCategories } from "@/components/overview/charts";
 import { Kpis } from "@/components/overview/kpis";
 import { SalesFrame } from "@/components/sales/sales-frame";
 import type { Organization } from "@/lib/api";
@@ -17,13 +17,13 @@ export function SalesOverview({
       {(report) => (
         <>
           <Kpis report={report} />
-          <div className="grid gap-6 lg:grid-cols-5">
-            <div className="min-w-0 lg:col-span-3">
-              <MonthlyChart report={report} />
-            </div>
-            <div className="min-w-0 lg:col-span-2">
-              <RevenueToProfit report={report} />
-            </div>
+          <div className="grid gap-4 lg:grid-cols-4">
+            <MonthlyChart report={report} className="lg:col-span-3" />
+            <TopCategories report={report} />
+          </div>
+          <div className="grid gap-4 lg:grid-cols-2">
+            <RevenueToProfit report={report} />
+            <MarketplaceTable report={report} />
           </div>
         </>
       )}

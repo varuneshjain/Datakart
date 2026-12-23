@@ -16,7 +16,7 @@ export function SalesAnalytics({
       {(report) => (
         <>
           <MonthTable rows={report.by_month} />
-          <div className="grid gap-6 lg:grid-cols-2">
+          <div className="grid gap-4 lg:grid-cols-2">
             <MarketplaceTable report={report} />
             <CategoryTable report={report} />
           </div>
