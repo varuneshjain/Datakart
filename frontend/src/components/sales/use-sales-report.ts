@@ -3,8 +3,8 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
-import { MARKETPLACES, QUICK_PERIODS, loadSales, type QuickPeriod, type SalesReport } from "@/lib/analytics";
-import { errorMessage, SignedOutError } from "@/lib/api";
+import { MARKETPLACES, QUICK_PERIODS, type QuickPeriod } from "@/lib/analytics";
+import { callApi, errorMessage, SignedOutError } from "@/lib/api";
 
 const DEFAULT_PERIOD: QuickPeriod = "90d";
 
@@ -37,23 +37,22 @@ export function useSalesFilters() {
   return { period, marketplace, change };
 }
 
-type Result = { key: string } & ({ report: SalesReport } | { error: string });
+type Result<T> = { key: string } & ({ report: T } | { error: string });
 
-/** Loads the report. While a new one loads, the last one stays available, marked as loading. */
-export function useSalesReport(
-  organizationId: string,
-  period: QuickPeriod,
-  marketplace: string,
-  onSignedOut: () => void,
-) {
+/**
+ * Loads one report from the API. While a new one loads, the last one stays
+ * available, marked as loading, so the page does not jump.
+ */
+export function useReport<T>(path: string, onSignedOut: () => void) {
   const [attempt, setAttempt] = useState(0);
-  const [result, setResult] = useState<Result | null>(null);
-  const [shown, setShown] = useState<SalesReport | null>(null);
-  const key = `${organizationId}|${period}|${marketplace}|${attempt}`;
+  const [result, setResult] = useState<Result<T> | null>(null);
+  const [shown, setShown] = useState<T | null>(null);
+  const key = `${path}|${attempt}`;
 
   useEffect(() => {
     let active = true;
-    loadSales(organizationId, period, marketplace)
+    callApi(path, {}, 20)
+      .then((response) => response.json() as Promise<T>)
       .then((report) => {
         if (!active) return;
         setResult({ key, report });
@@ -67,7 +66,7 @@ export function useSalesReport(
     return () => {
       active = false;
     };
-  }, [organizationId, period, marketplace, key, onSignedOut]);
+  }, [path, key, onSignedOut]);
 
   const loading = result?.key !== key;
   return {

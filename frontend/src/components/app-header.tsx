@@ -10,6 +10,8 @@ import { createClient } from "@/lib/supabase/client";
 const LINKS = [
   { href: "/dashboard", label: "Overview", keepsFilters: true },
   { href: "/dashboard/sales", label: "Sales", keepsFilters: true },
+  { href: "/dashboard/products", label: "Products", keepsFilters: true },
+  { href: "/dashboard/categories", label: "Categories", keepsFilters: true },
   { href: "/dashboard/import", label: "Import data", keepsFilters: false },
 ];
 

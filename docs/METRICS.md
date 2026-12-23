@@ -100,6 +100,9 @@ sales have no score. People can change the weights on the page.
 
 The minimums keep a product with two sales from topping a list by chance.
 
+On the Categories page the same idea applies: "Best gross margin" needs 10+ units sold and "Most returned"
+needs 20+ delivered units. "Fastest growing" needs sales in the period before.
+
 ## Periods
 
 - Both the start and the end date are included.

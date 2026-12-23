@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy import text
 
 from app.analytics.products import DEFAULT_WEIGHTS, category_report, product_report
-from app.analytics.sales import IST, Filters, data_range, sales_report
+from app.analytics.sales import IST, RETURN_WINDOW_DAYS, Filters, data_range, sales_report
 from app.core.auth import CurrentUser
 from app.core.database import user_session
 
@@ -72,6 +72,9 @@ def run_report(
         "period": {"start": start.isoformat(), "end": end.isoformat(), "quick": period},
         "previous_period": {"start": previous.start.isoformat(), "end": previous.end.isoformat()},
         "marketplace": marketplace,
+        # Returns for orders near the last day of data can still arrive.
+        "provisional": bool(found) and end > found[1] - timedelta(days=RETURN_WINDOW_DAYS),
+        "return_window_days": RETURN_WINDOW_DAYS,
         **report,
     }
 

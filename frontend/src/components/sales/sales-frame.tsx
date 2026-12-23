@@ -4,31 +4,52 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 
 import { SalesFilters } from "@/components/sales/sales-filters";
-import { useSalesFilters, useSalesReport } from "@/components/sales/use-sales-report";
+import { useReport, useSalesFilters } from "@/components/sales/use-sales-report";
 import { Alert } from "@/components/ui";
-import type { SalesReport } from "@/lib/analytics";
+import { salesPath, type QuickPeriod, type ReportBase, type SalesReport } from "@/lib/analytics";
 import type { Organization } from "@/lib/api";
 import { dayLabel } from "@/lib/format";
 
 const PERIOD_TITLES = { "30d": "Last 30 days", "90d": "Last 90 days", "12m": "Last 12 months", all: "All data" };
 
-/**
- * Everything around a sales page: filters, the demo-data label and the four
- * states every data view has (loading, error with retry, empty, populated).
- */
-export function SalesFrame({
-  title,
-  organization,
-  onSignedOut,
-  children,
-}: {
+type FrameProps = {
   title: string;
   organization: Organization;
   onSignedOut: () => void;
-  children: (report: SalesReport) => ReactNode;
+};
+
+/** The Overview and Sales pages. */
+export function SalesFrame({ children, ...props }: FrameProps & { children: (report: SalesReport) => ReactNode }) {
+  return (
+    <ReportFrame<SalesReport>
+      {...props}
+      path={salesPath}
+      isEmpty={(report) => report.totals.total_orders === 0}
+    >
+      {children}
+    </ReportFrame>
+  );
+}
+
+/**
+ * Everything around a report page: filters, the demo-data label and the four
+ * states every data view has (loading, error with retry, empty, populated).
+ */
+export function ReportFrame<T extends ReportBase>({
+  title,
+  organization,
+  onSignedOut,
+  path,
+  isEmpty,
+  children,
+}: FrameProps & {
+  /** The API address for the chosen period and marketplace. */
+  path: (organizationId: string, period: QuickPeriod, marketplace: string) => string;
+  isEmpty: (report: T) => boolean;
+  children: (report: T) => ReactNode;
 }) {
   const { period, marketplace, change } = useSalesFilters();
-  const { report, loading, error, retry } = useSalesReport(organization.id, period, marketplace, onSignedOut);
+  const { report, loading, error, retry } = useReport<T>(path(organization.id, period, marketplace), onSignedOut);
   const canImport = organization.role === "owner" || organization.role === "admin";
 
   if (error && !report) {
@@ -62,7 +83,8 @@ export function SalesFrame({
     );
   }
 
-  const nothing = report.totals.total_orders === 0;
+  const nothing = isEmpty(report);
+  const openDays = report.provisional ? report.return_window_days : null;
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -97,10 +119,10 @@ export function SalesFrame({
           </section>
         ) : (
           <>
-            {report.provisional && (
+            {openDays !== null && (
               <p className="rounded-2xl bg-white px-5 py-3 text-sm shadow-[0_1px_2px_rgb(18_40_76/0.06)]">
                 <strong className="font-semibold">Provisional.</strong> Customers can still return orders from
-                the last {report.return_window_days} days of data, so net sales and profit may still go down.
+                the last {openDays} days of data, so net sales and profit may still go down.
               </p>
             )}
             {children(report)}

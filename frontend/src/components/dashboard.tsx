@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { AppHeader, useSignOut } from "@/components/app-header";
 import { SalesOverview } from "@/components/overview/sales-overview";
+import { CategoryAnalytics } from "@/components/products/category-analytics";
+import { ProductIntelligence } from "@/components/products/product-intelligence";
 import { SalesAnalytics } from "@/components/sales/sales-analytics";
 import { Alert, Button, TextField } from "@/components/ui";
 import { callApi, errorMessage, loadMe, SignedOutError, type Me } from "@/lib/api";
@@ -14,7 +16,7 @@ type State =
   | { kind: "ready"; me: Me };
 
 
-export function Dashboard({ view = "overview" }: { view?: "overview" | "sales" }) {
+export function Dashboard({ view = "overview" }: { view?: View }) {
   const [state, setState] = useState<State>({ kind: "loading" });
   const signOut = useSignOut();
 
@@ -77,13 +79,22 @@ export function Dashboard({ view = "overview" }: { view?: "overview" | "sales" }
 
 const CHOSEN_BUSINESS = "marketmind.business";
 
+type View = keyof typeof PAGES;
+
+const PAGES = {
+  overview: SalesOverview,
+  sales: SalesAnalytics,
+  products: ProductIntelligence,
+  categories: CategoryAnalytics,
+};
+
 function Welcome({
   me,
   view,
   onSignedOut,
 }: {
   me: Me;
-  view: "overview" | "sales";
+  view: View;
   onSignedOut: () => void;
 }) {
   const [chosenId, setChosenId] = useState(() => {
@@ -94,6 +105,7 @@ function Welcome({
     }
   });
   const organization = me.organizations.find((item) => item.id === chosenId) ?? me.organizations[0];
+  const Page = PAGES[view];
 
   function choose(id: string) {
     setChosenId(id);
@@ -128,11 +140,7 @@ function Welcome({
           </label>
         )}
       </div>
-      {view === "overview" ? (
-        <SalesOverview key={organization.id} organization={organization} onSignedOut={onSignedOut} />
-      ) : (
-        <SalesAnalytics key={organization.id} organization={organization} onSignedOut={onSignedOut} />
-      )}
+      <Page key={organization.id} organization={organization} onSignedOut={onSignedOut} />
     </div>
   );
 }

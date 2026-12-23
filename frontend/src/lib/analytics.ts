@@ -1,5 +1,3 @@
-import { callApi } from "@/lib/api";
-
 export type Numbers = {
   total_revenue: number;
   returns_value: number;
@@ -36,14 +34,7 @@ export type Totals = Numbers & {
 
 export type QuickPeriod = "30d" | "90d" | "12m" | "all";
 
-export type SalesReport = {
-  is_demo: boolean;
-  data_range: { first_day: string; last_day: string } | null;
-  period: { start: string; end: string; quick: QuickPeriod | null };
-  previous_period: { start: string; end: string };
-  marketplace: string | null;
-  provisional: boolean;
-  return_window_days: number;
+export type SalesReport = ReportBase & {
   totals: Totals;
   previous_totals: Numbers;
   by_month: (Numbers & { month: string; provisional: boolean })[];
@@ -79,12 +70,77 @@ export const MARKETPLACES = [
   { id: "zepto", name: "Zepto" },
 ];
 
-export async function loadSales(
+function query(organizationId: string, period: QuickPeriod, marketplace: string): URLSearchParams {
+  const params = new URLSearchParams({ organization_id: organizationId, period });
+  if (marketplace) params.set("marketplace", marketplace);
+  return params;
+}
+
+export function salesPath(organizationId: string, period: QuickPeriod, marketplace: string): string {
+  return `/api/v1/analytics/sales?${query(organizationId, period, marketplace)}`;
+}
+
+// ------------------------------------------------------------ products and categories
+
+/** What every report has, whatever else it holds. */
+export type ReportBase = {
+  is_demo: boolean;
+  data_range: { first_day: string; last_day: string } | null;
+  period: { start: string; end: string; quick: QuickPeriod | null };
+  previous_period: { start: string; end: string };
+  marketplace: string | null;
+  /** True while customers can still return orders of the period. */
+  provisional: boolean;
+  return_window_days: number;
+};
+
+export type ScoreWeights = { net_sales: number; gross_margin: number; growth: number; return_rate: number };
+
+export const DEFAULT_WEIGHTS: ScoreWeights = { net_sales: 40, gross_margin: 30, growth: 15, return_rate: 15 };
+
+export type ProductRow = Numbers & {
+  style_code: string;
+  product_name: string;
+  category: string;
+  previous_net_sales: number;
+  growth: number | null;
+  stock_units: number | null;
+  days_of_cover: number | null;
+  score: number | null;
+  score_parts: number;
+};
+
+export type ProductReport = ReportBase & {
+  weights: ScoreWeights;
+  thresholds: { min_units_for_margin: number; min_delivered_for_returns: number; slow_cover_days: number };
+  stock_date: string | null;
+  products: ProductRow[];
+  lists: { best_sellers: string[]; slow_movers: string[]; high_margin: string[]; high_return: string[] };
+};
+
+export function productsPath(
   organizationId: string,
   period: QuickPeriod,
   marketplace: string,
-): Promise<SalesReport> {
-  const params = new URLSearchParams({ organization_id: organizationId, period });
-  if (marketplace) params.set("marketplace", marketplace);
-  return (await callApi(`/api/v1/analytics/sales?${params}`, {}, 20)).json();
+  weights: ScoreWeights,
+): string {
+  const params = query(organizationId, period, marketplace);
+  for (const [key, value] of Object.entries(weights)) params.set(`weight_${key}`, String(value));
+  return `/api/v1/analytics/products?${params}`;
+}
+
+export type CategoryRow = Numbers & {
+  category: string;
+  previous_net_sales: number;
+  growth: number | null;
+  share_of_net_sales: number | null;
+};
+
+export type CategoryReport = ReportBase & {
+  categories: CategoryRow[];
+  trend: { month: string; net_sales: Record<string, number> }[];
+};
+
+export function categoriesPath(organizationId: string, period: QuickPeriod, marketplace: string): string {
+  return `/api/v1/analytics/categories?${query(organizationId, period, marketplace)}`;
 }
