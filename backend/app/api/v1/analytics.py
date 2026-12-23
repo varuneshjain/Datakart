@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from datetime import date, datetime, timedelta
 from typing import Annotated, Literal
 from uuid import UUID
@@ -5,6 +6,7 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy import text
 
+from app.analytics.products import DEFAULT_WEIGHTS, category_report, product_report
 from app.analytics.sales import IST, Filters, data_range, sales_report
 from app.core.auth import CurrentUser
 from app.core.database import user_session
@@ -15,17 +17,21 @@ MAX_DAYS = 3 * 366
 # Quick periods, counted back from the last day that has data.
 PERIOD_DAYS = {"30d": 30, "90d": 90, "12m": 365, "all": MAX_DAYS}
 
+Marketplace = Annotated[str | None, Query(pattern=r"^[a-z_]{2,30}$")]
+QuickPeriod = Literal["30d", "90d", "12m", "all"] | None
+Weight = Annotated[int, Query(ge=0, le=100)]
 
-@router.get("/analytics/sales")
-def sales(
-    user: CurrentUser,
+
+def run_report(
+    user,
     organization_id: UUID,
-    start: date | None = None,
-    end: date | None = None,
-    marketplace: Annotated[str | None, Query(pattern=r"^[a-z_]{2,30}$")] = None,
-    period: Literal["30d", "90d", "12m", "all"] | None = None,
+    start: date | None,
+    end: date | None,
+    marketplace: str | None,
+    period: str | None,
+    build: Callable,
 ) -> dict:
-    """Sales numbers for one business and period. Dates are in IST and both are included.
+    """Check the period, check membership, then build one report.
 
     Give either start and end dates, or a quick period counted back from the
     last day that has data. With neither, the period is the last 90 days with data.
@@ -56,13 +62,65 @@ def sales(
             start = end - timedelta(days=PERIOD_DAYS[period or "90d"] - 1)
             if period == "all" and found:
                 start = max(start, found[0])
-        report = sales_report(session, Filters(organization_id, start, end, marketplace),
-                              as_of=found[1] if found else None)
+        filters = Filters(organization_id, start, end, marketplace)
+        report = build(session, filters, found[1] if found else None)
 
+    previous = filters.previous()
     return {
         "is_demo": is_demo,
         "data_range": {"first_day": found[0].isoformat(), "last_day": found[1].isoformat()} if found else None,
         "period": {"start": start.isoformat(), "end": end.isoformat(), "quick": period},
+        "previous_period": {"start": previous.start.isoformat(), "end": previous.end.isoformat()},
         "marketplace": marketplace,
         **report,
     }
+
+
+@router.get("/analytics/sales")
+def sales(
+    user: CurrentUser,
+    organization_id: UUID,
+    start: date | None = None,
+    end: date | None = None,
+    marketplace: Marketplace = None,
+    period: QuickPeriod = None,
+) -> dict:
+    """Sales and profit numbers for one business and period. Dates are in IST and both are included."""
+    return run_report(user, organization_id, start, end, marketplace, period,
+                      lambda session, filters, as_of: sales_report(session, filters, as_of=as_of))
+
+
+@router.get("/analytics/products")
+def products(
+    user: CurrentUser,
+    organization_id: UUID,
+    start: date | None = None,
+    end: date | None = None,
+    marketplace: Marketplace = None,
+    period: QuickPeriod = None,
+    weight_net_sales: Weight = DEFAULT_WEIGHTS["net_sales"],
+    weight_gross_margin: Weight = DEFAULT_WEIGHTS["gross_margin"],
+    weight_growth: Weight = DEFAULT_WEIGHTS["growth"],
+    weight_return_rate: Weight = DEFAULT_WEIGHTS["return_rate"],
+) -> dict:
+    """Every product with its numbers, its score, and the four product lists."""
+    weights = {"net_sales": weight_net_sales, "gross_margin": weight_gross_margin,
+               "growth": weight_growth, "return_rate": weight_return_rate}
+    if sum(weights.values()) == 0:
+        raise HTTPException(status_code=400, detail="Give at least one score weight above 0.")
+    return run_report(user, organization_id, start, end, marketplace, period,
+                      lambda session, filters, as_of: product_report(session, filters, weights))
+
+
+@router.get("/analytics/categories")
+def categories(
+    user: CurrentUser,
+    organization_id: UUID,
+    start: date | None = None,
+    end: date | None = None,
+    marketplace: Marketplace = None,
+    period: QuickPeriod = None,
+) -> dict:
+    """Every category with its numbers and growth, and net sales by month and category."""
+    return run_report(user, organization_id, start, end, marketplace, period,
+                      lambda session, filters, as_of: category_report(session, filters))

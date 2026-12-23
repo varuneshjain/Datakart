@@ -19,6 +19,8 @@ from uuid import uuid4
 import pandas as pd
 from sqlalchemy import text
 
+from app.analytics.products import (
+    DEFAULT_WEIGHTS, MIN_DELIVERED_FOR_RETURNS, MIN_UNITS_FOR_MARGIN, SLOW_COVER_DAYS, category_report, product_report)
 from app.analytics.sales import RETURN_WINDOW_DAYS, TOP_PRODUCTS, Filters, months_between, sales_report
 from scripts.admin_database import APP_ROLE, get_admin_engine
 
@@ -145,7 +147,10 @@ def load() -> dict:
         left_on="order_item_id", right_on="item_id")
     snapshots = with_cost(snapshots.assign(day=pd.to_datetime(snapshots["snapshot_date"]).dt.date),
                           "day", costs)
-    return {"items": df, "expenses": expenses, "linked": linked, "snapshots": snapshots}
+    snapshots = snapshots.merge(variants[["variant_id", "product_id"]], on="variant_id") \
+        .merge(products[["product_id", "style_code"]], on="product_id")
+    catalogue = products.merge(categories[["category_id", "category"]], on="category_id")[["style_code", "category"]]
+    return {"items": df, "expenses": expenses, "linked": linked, "snapshots": snapshots, "catalogue": catalogue}
 
 
 def summarise(df: pd.DataFrame, other: float | None) -> dict:
@@ -310,6 +315,137 @@ def check_case(connection, organization_id, data: dict, name: str, start: date, 
     report(f"{name}: top {TOP_PRODUCTS} products", problems)
 
 
+def pandas_percentiles(values: pd.Series, higher_is_better: bool = True) -> pd.Series:
+    """Percent rank 0-100, ties averaged, done the Pandas way."""
+    if len(values) == 1:
+        return pd.Series(100.0, index=values.index)
+    pct = (values.rank(method="average") - 1) / (len(values) - 1) * 100
+    return pct if higher_is_better else 100 - pct
+
+
+def check_products(connection, organization_id, data: dict, name: str, start: date, end: date) -> None:
+    """Products and categories: numbers, growth, stock, score, lists, and that they add up to the overview."""
+    global compared
+    filters = Filters(organization_id, start, end)
+    sql = product_report(connection, filters, DEFAULT_WEIGHTS)
+    cats = category_report(connection, filters)
+    overview = sales_report(connection, filters)["totals"]
+    df = data["items"]
+    days = (end - start).days + 1
+    now = df[(df["order_day"] >= start) & (df["order_day"] <= end)]
+    before = df[(df["order_day"] >= start - timedelta(days=days)) & (df["order_day"] <= start - timedelta(days=1))]
+
+    problems = []
+    compared += 2
+    for label, rows in (("products", sql["products"]), ("categories", cats["categories"])):
+        total = sum(row["net_sales"] for row in rows)
+        if abs(total - overview["net_sales"]) > 1:
+            problems.append(f"{label} add up to {total:.2f}, the overview says {overview['net_sales']:.2f}")
+    report(f"{name}: products and categories add up to the overview net sales", problems)
+
+    # Every product of the catalogue, with its numbers, growth and stock.
+    snaps = data["snapshots"]
+    stock_day = snaps.loc[snaps["day"] <= end, "day"].max()
+    stock = snaps[snaps["day"] == stock_day].groupby("style_code")["on_hand"].sum()
+    sql_products = {row["style_code"]: row for row in sql["products"]}
+    expected = {}
+    problems = []
+    if len(sql_products) != len(data["catalogue"]):
+        problems.append(f"SQL lists {len(sql_products)} products, the catalogue has {len(data['catalogue'])}")
+    for code in data["catalogue"]["style_code"]:
+        numbers = summarise(now[now["style_code"] == code], None)
+        earlier = summarise(before[before["style_code"] == code], None)["net_sales"]
+        numbers["growth"] = round((numbers["net_sales"] / earlier - 1) * 100, 1) if earlier > 0 else None
+        units = int(stock.get(code, 0))
+        daily = numbers["units_sold"] / days
+        numbers["days_of_cover"] = round(units / daily) if daily > 0 else None
+        expected[code] = numbers
+        got = sql_products.get(code)
+        problems += [f"{code} {p}" for p in differences(numbers, got)]
+        if got:
+            compared += 3
+            if numbers["growth"] != got["growth"] and not (
+                    numbers["growth"] is not None and got["growth"] is not None
+                    and abs(numbers["growth"] - got["growth"]) <= 0.051):
+                problems.append(f"{code} growth: Pandas {numbers['growth']}, SQL {got['growth']}")
+            if units != got["stock_units"]:
+                problems.append(f"{code} stock: Pandas {units}, SQL {got['stock_units']}")
+            if numbers["days_of_cover"] != got["days_of_cover"]:
+                problems.append(f"{code} days of cover: Pandas {numbers['days_of_cover']}, SQL {got['days_of_cover']}")
+    report(f"{name}: all {len(expected)} products (numbers, growth, stock, days of cover)", problems)
+
+    # Score: weighted percentiles, parts without a value left out.
+    frame = pd.DataFrame.from_dict(expected, orient="index")
+    sold = frame[frame["total_orders"] > 0]
+    parts = {
+        "net_sales": pandas_percentiles(sold["net_sales"]),
+        "gross_margin": pandas_percentiles(sold["gross_margin"].dropna().astype(float)),
+        "growth": pandas_percentiles(sold["growth"].dropna().astype(float)),
+        "return_rate": pandas_percentiles(sold["return_rate"].dropna().astype(float), higher_is_better=False),
+    }
+    problems = []
+    for code in frame.index:
+        got = sql_products[code]["score"]
+        if code not in sold.index:
+            want = None
+        else:
+            used = {k: w for k, w in DEFAULT_WEIGHTS.items() if w > 0 and code in parts[k].index}
+            want = round(sum(parts[k][code] * w for k, w in used.items()) / sum(used.values()), 1)
+        compared += 1
+        if (want is None) != (got is None) or (want is not None and abs(want - got) > 0.051):
+            problems.append(f"{code} score: Pandas {want}, SQL {got}")
+    report(f"{name}: product score for every product", problems)
+
+    # The four lists.
+    def ranked(rows: pd.DataFrame, column: str) -> list[str]:
+        rows = rows.assign(_key=-rows[column].astype(float).round(2), _code=rows.index)
+        return list(rows.sort_values(["_key", "_code"]).index[:10])
+
+    want_lists = {
+        "best_sellers": ranked(frame[frame["net_sales"] > 0.005], "net_sales"),
+        "high_margin": ranked(frame[(frame["units_sold"] >= MIN_UNITS_FOR_MARGIN) & frame["gross_margin"].notna()],
+                              "gross_margin"),
+        "high_return": ranked(frame[(frame["delivered_units"] >= MIN_DELIVERED_FOR_RETURNS)
+                                    & frame["return_rate"].notna()], "return_rate"),
+    }
+    frame["stock_units"] = [int(stock.get(code, 0)) for code in frame.index]
+    slow = frame[(frame["stock_units"] > 0) & ((frame["units_sold"] == 0)
+                                               | (frame["days_of_cover"].astype(float) > SLOW_COVER_DAYS))]
+    slow = slow.assign(_sold=slow["units_sold"] > 0, _cover=-slow["days_of_cover"].astype(float).fillna(0),
+                       _stock=-slow["stock_units"], _code=slow.index)
+    want_lists["slow_movers"] = list(slow.sort_values(["_sold", "_cover", "_stock", "_code"]).index[:10])
+    problems = [f"{key}: Pandas {want}, SQL {sql['lists'][key]}" for key, want in want_lists.items()
+                if want != sql["lists"][key]]
+    compared += 4
+    report(f"{name}: best sellers, slow movers, high margin and high return lists", problems)
+
+    # Categories: numbers, growth, share and the month-by-category trend.
+    problems = []
+    sql_cats = {row["category"]: row for row in cats["categories"]}
+    total = summarise(now, None)["net_sales"]
+    for category, rows in now.groupby("category"):
+        numbers = summarise(rows, None)
+        earlier = summarise(before[before["category"] == category], None)["net_sales"]
+        got = sql_cats.get(category)
+        problems += [f"{category} {p}" for p in differences(numbers, got)]
+        if got:
+            compared += 2
+            want_growth = round((numbers["net_sales"] / earlier - 1) * 100, 1) if earlier > 0 else None
+            if (want_growth is None) != (got["growth"] is None) or (
+                    want_growth is not None and abs(want_growth - got["growth"]) > 0.051):
+                problems.append(f"{category} growth: Pandas {want_growth}, SQL {got['growth']}")
+            if abs(round(numbers["net_sales"] * 100 / total, 1) - got["share_of_net_sales"]) > 0.051:
+                problems.append(f"{category} share of net sales is wrong")
+    for row in cats["trend"]:
+        rows = now[pd.to_datetime(now["order_day"]).dt.strftime("%Y-%m") == row["month"]]
+        for category, value in row["net_sales"].items():
+            compared += 1
+            want = summarise(rows[rows["category"] == category], None)["net_sales"]
+            if abs(want - value) > 0.011:
+                problems.append(f"{row['month']} {category}: Pandas {want:.2f}, SQL {value}")
+    report(f"{name}: categories and their monthly trend", problems)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("business", help="Name of the business that holds the demo data")
@@ -356,6 +492,8 @@ def main() -> None:
                        date(month_end.year, month_end.month, 1), month_end, last, "myntra")
             check_case(connection, organization_id, data, "Last 12 months, Blinkit purchase orders",
                        last - timedelta(days=364), last, last, "blinkit")
+            check_products(connection, organization_id, data, "Products, last 90 days", last - timedelta(days=89), last)
+            check_products(connection, organization_id, data, "Products, last 12 months", last - timedelta(days=364), last)
         finally:
             transaction.rollback()
 

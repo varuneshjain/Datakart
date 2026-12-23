@@ -61,6 +61,45 @@ CSV files, checks the plan's worked example, and fails if anything differs.
 - **Missing product costs:** profit is calculated only for sales whose cost is known, and the page says
   what share of net sales that is.
 
+## Products and categories
+
+Every product in the catalogue is listed, also those with no sales, so the product and category
+totals add up to the overview totals (apart from paise lost to rounding).
+
+| Number | How it is calculated |
+|---|---|
+| Growth | Net sales ÷ net sales of the previous period of the same length − 1. Not available with no earlier sales |
+| Stock | Units on hand on the last stock day on or before the period's end, all sizes and colours together |
+| Days of cover | Stock ÷ units sold per day in the period. Not available with no sales |
+| Share of net sales | A category's net sales ÷ net sales of all categories |
+
+### Product score (0–100)
+
+Each part is the product's percentile among the products that sold in the period, ties sharing
+their average rank. A return rate counts the other way round: the lowest gets 100.
+
+| Part | Default weight |
+|---|---|
+| Net sales | 40 |
+| Gross margin | 30 |
+| Growth | 15 |
+| Return rate | 15 |
+
+Score = the parts × their weights ÷ the weights used. A part the product has no value for (no earlier
+sales, nothing delivered yet) is left out, and the page says how many parts were used. Products with no
+sales have no score. People can change the weights on the page.
+
+### The four lists (10 products each)
+
+| List | Rule |
+|---|---|
+| Best sellers | Highest net sales |
+| Slow movers | Stock left, and either no sales or more than 90 days of cover. No sales first, then most days of cover |
+| High margin | Highest gross margin, among products with at least 10 units sold |
+| High return | Highest return rate, among products with at least 20 delivered units |
+
+The minimums keep a product with two sales from topping a list by chance.
+
 ## Periods
 
 - Both the start and the end date are included.

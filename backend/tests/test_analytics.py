@@ -116,3 +116,41 @@ def test_sales_rejects_a_strange_marketplace(signed_in) -> None:
 
     assert response.status_code == 422
 
+
+
+def test_percentiles_share_ties_and_flip_for_lower_is_better() -> None:
+    from app.analytics.products import percentiles
+
+    values = {"a": 10.0, "b": 20.0, "c": 20.0, "d": 40.0}
+
+    assert percentiles(values) == {"a": 0.0, "b": 50.0, "c": 50.0, "d": 100.0}
+    assert percentiles(values, higher_is_better=False)["a"] == 100.0
+    assert percentiles({"only": 5.0}) == {"only": 100.0}
+
+
+def test_score_leaves_out_missing_parts_and_unsold_products() -> None:
+    from app.analytics.products import scores
+
+    products = [
+        {"style_code": "A", "total_orders": 5, "net_sales": 100.0, "gross_margin": 40.0, "growth": None,
+         "return_rate": 10.0},
+        {"style_code": "B", "total_orders": 3, "net_sales": 50.0, "gross_margin": 20.0, "growth": 5.0,
+         "return_rate": 30.0},
+        {"style_code": "C", "total_orders": 0, "net_sales": 0.0, "gross_margin": None, "growth": None,
+         "return_rate": None},
+    ]
+
+    scores(products, {"net_sales": 40, "gross_margin": 30, "growth": 15, "return_rate": 15})
+
+    assert products[0]["score"] == 100.0 and products[0]["score_parts"] == 3
+    assert products[1]["score_parts"] == 4
+    assert products[2]["score"] is None
+
+
+def test_products_need_a_score_weight(signed_in) -> None:
+    response = signed_in.get("/api/v1/analytics/products", params={
+        "organization_id": str(ORG), "weight_net_sales": 0, "weight_gross_margin": 0,
+        "weight_growth": 0, "weight_return_rate": 0})
+
+    assert response.status_code == 400
+    assert response.json()["message"] == "Give at least one score weight above 0."

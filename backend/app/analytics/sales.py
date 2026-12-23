@@ -40,6 +40,11 @@ GROUPS = {
         "style_code, product_name, category,",
         f"group by style_code, product_name, category order by {NET_SALES} desc, style_code limit :top",
     ),
+    "all_products": ("style_code,", "group by style_code"),
+    "month_category": (
+        "date_trunc('month', order_day)::date as month, category,",
+        "group by 1, category order by 1, category",
+    ),
 }
 LABELS = ("month", "marketplace_id", "marketplace_name", "category", "style_code", "product_name")
 
@@ -375,8 +380,6 @@ def sales_report(session, filters: Filters, as_of: date | None = None) -> dict:
         "return_window_days": RETURN_WINDOW_DAYS,
         "totals": now,
         "previous_totals": before,
-        "previous_period": {"start": filters.previous().start.isoformat(),
-                            "end": filters.previous().end.isoformat()},
         "by_month": by_month,
         "by_marketplace": by_marketplace,
         "costs_not_tied_to_a_marketplace": money(unassigned),
