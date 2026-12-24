@@ -7,15 +7,22 @@ export function SalesFilters({
   marketplace,
   onChange,
   periods = true,
+  marketplaces = true,
 }: {
   period: QuickPeriod;
   marketplace: string;
   onChange: (next: { period?: QuickPeriod; marketplace?: string }) => void;
   periods?: boolean;
+  /** false hides the marketplace choice, for pages where it does not apply. */
+  marketplaces?: boolean;
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <div role="group" aria-label="Period" className={periods ? "flex flex-wrap gap-2" : "hidden"}>
+      <div
+        role="group"
+        aria-label="Period"
+        className={periods ? "flex flex-wrap gap-2" : "hidden"}
+      >
         {QUICK_PERIODS.map((item) => (
           <button
             key={item.id}
@@ -32,7 +39,7 @@ export function SalesFilters({
           </button>
         ))}
       </div>
-      <label className="text-sm">
+      <label className={marketplaces ? "text-sm" : "hidden"}>
         <span className="sr-only">Marketplace</span>
         <select
           value={marketplace}

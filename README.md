@@ -2,7 +2,7 @@
 
 Sales analytics for clothing businesses that sell on Amazon, Flipkart, Meesho, Myntra, Blinkit and Zepto.
 
-**Status: Phase 6 complete (customers: segments and churn risk).** People can create an account, set up their business, upload products and orders from CSV or Excel files, and see sales, profit, returns and costs on the Overview and Sales pages, product lists and scores on the Products page, each product's own page, category trends on the Categories page, and customer segments and churn risk on the Customers page. No marketplace is connected yet. The first version will use synthetic demo data and CSV or Excel files.
+**Status: Phase 6 complete (customers: segments and churn risk).** People can create an account, set up their business, upload products and orders from CSV or Excel files, and see sales, profit, returns and costs on the Overview and Sales pages, product lists and scores on the Products page, each product's own page, category trends on the Categories page, customer segments and churn risk on the Customers page, and demand forecasts for the business, each category and each product on the Forecast page. No marketplace is connected yet. The first version will use synthetic demo data and CSV or Excel files.
 
 ## What you need
 

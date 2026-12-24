@@ -394,7 +394,7 @@ Effort is a rough estimate in working days for one developer using Cursor. It is
 
 **Phase 7**
 - [x] Baselines, candidates and rolling backtests (whole business, categories and products; [FORECAST_EVALUATION.md](FORECAST_EVALUATION.md))
-- [ ] Forecast page with uncertainty ranges
+- [x] Forecast page with uncertainty ranges (Demand and Products tabs)
 - [ ] Reorder point, safety stock, stockout and overstock alerts
 
 **Phase 8**

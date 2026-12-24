@@ -13,6 +13,7 @@ const LINKS = [
   { href: "/dashboard/products", label: "Products", keepsFilters: true },
   { href: "/dashboard/categories", label: "Categories", keepsFilters: true },
   { href: "/dashboard/customers", label: "Customers", keepsFilters: true },
+  { href: "/dashboard/forecast", label: "Forecast", keepsFilters: true },
   { href: "/dashboard/import", label: "Import data", keepsFilters: false },
 ];
 
@@ -22,8 +23,8 @@ function NavLinks({ query = "" }: { query?: string }) {
   return (
     <>
       {LINKS.map((link) => {
-        // A product's own page belongs under Products, and Churn risk under Customers.
-        const nested = link.href === "/dashboard/products" || link.href === "/dashboard/customers";
+        // A product's own page belongs under Products, Churn risk under Customers, product forecasts under Forecast.
+        const nested = ["/dashboard/products", "/dashboard/customers", "/dashboard/forecast"].includes(link.href);
         const here = path === link.href || (nested && path.startsWith(`${link.href}/`));
         return (
           <Link

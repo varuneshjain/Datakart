@@ -38,10 +38,17 @@ export type SalesReport = ReportBase & {
   totals: Totals;
   previous_totals: Numbers;
   by_month: (Numbers & { month: string; provisional: boolean })[];
-  by_marketplace: (Numbers & { marketplace_id: string; marketplace_name: string })[];
+  by_marketplace: (Numbers & {
+    marketplace_id: string;
+    marketplace_name: string;
+  })[];
   costs_not_tied_to_a_marketplace: number;
   by_category: (Numbers & { category: string })[];
-  top_products: (Numbers & { style_code: string; product_name: string; category: string })[];
+  top_products: (Numbers & {
+    style_code: string;
+    product_name: string;
+    category: string;
+  })[];
 };
 
 export const COST_NAMES: Record<string, string> = {
@@ -70,13 +77,24 @@ export const MARKETPLACES = [
   { id: "zepto", name: "Zepto" },
 ];
 
-function query(organizationId: string, period: QuickPeriod, marketplace: string): URLSearchParams {
-  const params = new URLSearchParams({ organization_id: organizationId, period });
+function query(
+  organizationId: string,
+  period: QuickPeriod,
+  marketplace: string,
+): URLSearchParams {
+  const params = new URLSearchParams({
+    organization_id: organizationId,
+    period,
+  });
   if (marketplace) params.set("marketplace", marketplace);
   return params;
 }
 
-export function salesPath(organizationId: string, period: QuickPeriod, marketplace: string): string {
+export function salesPath(
+  organizationId: string,
+  period: QuickPeriod,
+  marketplace: string,
+): string {
   return `/api/v1/analytics/sales?${query(organizationId, period, marketplace)}`;
 }
 
@@ -94,9 +112,19 @@ export type ReportBase = {
   return_window_days: number;
 };
 
-export type ScoreWeights = { net_sales: number; gross_margin: number; growth: number; return_rate: number };
+export type ScoreWeights = {
+  net_sales: number;
+  gross_margin: number;
+  growth: number;
+  return_rate: number;
+};
 
-export const DEFAULT_WEIGHTS: ScoreWeights = { net_sales: 40, gross_margin: 30, growth: 15, return_rate: 15 };
+export const DEFAULT_WEIGHTS: ScoreWeights = {
+  net_sales: 40,
+  gross_margin: 30,
+  growth: 15,
+  return_rate: 15,
+};
 
 export type ProductRow = Numbers & {
   style_code: string;
@@ -112,10 +140,19 @@ export type ProductRow = Numbers & {
 
 export type ProductReport = ReportBase & {
   weights: ScoreWeights;
-  thresholds: { min_units_for_margin: number; min_delivered_for_returns: number; slow_cover_days: number };
+  thresholds: {
+    min_units_for_margin: number;
+    min_delivered_for_returns: number;
+    slow_cover_days: number;
+  };
   stock_date: string | null;
   products: ProductRow[];
-  lists: { best_sellers: string[]; slow_movers: string[]; high_margin: string[]; high_return: string[] };
+  lists: {
+    best_sellers: string[];
+    slow_movers: string[];
+    high_margin: string[];
+    high_return: string[];
+  };
 };
 
 export function productsPath(
@@ -125,7 +162,8 @@ export function productsPath(
   weights: ScoreWeights,
 ): string {
   const params = query(organizationId, period, marketplace);
-  for (const [key, value] of Object.entries(weights)) params.set(`weight_${key}`, String(value));
+  for (const [key, value] of Object.entries(weights))
+    params.set(`weight_${key}`, String(value));
   return `/api/v1/analytics/products?${params}`;
 }
 
@@ -141,7 +179,11 @@ export type CategoryReport = ReportBase & {
   trend: { month: string; net_sales: Record<string, number> }[];
 };
 
-export function categoriesPath(organizationId: string, period: QuickPeriod, marketplace: string): string {
+export function categoriesPath(
+  organizationId: string,
+  period: QuickPeriod,
+  marketplace: string,
+): string {
   return `/api/v1/analytics/categories?${query(organizationId, period, marketplace)}`;
 }
 
@@ -168,7 +210,10 @@ export type ProductDetail = ReportBase & {
   stock_units: number | null;
   days_of_cover: number | null;
   by_month: (Numbers & { month: string })[];
-  by_marketplace: (WithOrderCosts & { marketplace_id: string; marketplace_name: string })[];
+  by_marketplace: (WithOrderCosts & {
+    marketplace_id: string;
+    marketplace_name: string;
+  })[];
   variants: (WithOrderCosts & {
     sku: string;
     size: string;
@@ -189,7 +234,8 @@ export function productPath(
   return `/api/v1/analytics/products/${encodeURIComponent(styleCode)}?${query(organizationId, period, marketplace)}`;
 }
 
-export type SegmentName = "Champions" | "Loyal" | "Promising" | "At risk" | "Hibernating";
+export type SegmentName =
+  "Champions" | "Loyal" | "Promising" | "At risk" | "Hibernating";
 
 export type CustomerRow = {
   customer: string;
@@ -244,7 +290,10 @@ export type SegmentReport = ReportBase & {
 };
 
 /** Customer segments on the last day with data. The period buttons do not apply. */
-export function segmentsPath(organizationId: string, marketplace: string): string {
+export function segmentsPath(
+  organizationId: string,
+  marketplace: string,
+): string {
   const params = new URLSearchParams({ organization_id: organizationId });
   if (marketplace) params.set("marketplace", marketplace);
   return `/api/v1/customers/segments?${params}`;
@@ -252,14 +301,23 @@ export function segmentsPath(organizationId: string, marketplace: string): strin
 
 export type RiskLevel = "High" | "Medium" | "Low";
 
-type ModelScores = { pr_auc: number; roc_auc: number; brier: number; top_decile_lift: number };
+type ModelScores = {
+  pr_auc: number;
+  roc_auc: number;
+  brier: number;
+  top_decile_lift: number;
+};
 
 export type ChurnReport = ReportBase & {
   model: {
     plan: { train: string[]; test: string };
     train_rows: number;
     test_counts: { churned: number; stayed: number };
-    metrics: { simple_rule: ModelScores; logistic_regression: ModelScores; random_forest: ModelScores };
+    metrics: {
+      simple_rule: ModelScores;
+      logistic_regression: ModelScores;
+      random_forest: ModelScores;
+    };
     chosen_model: "logistic_regression" | "random_forest";
     features: string[];
     shown: boolean;
@@ -285,4 +343,93 @@ export function churnPath(organizationId: string, marketplace: string): string {
   const params = new URLSearchParams({ organization_id: organizationId });
   if (marketplace) params.set("marketplace", marketplace);
   return `/api/v1/customers/churn?${params}`;
+}
+
+export type ForecastMeasure = "units" | "value";
+
+export type ForecastModelScores = {
+  key: string;
+  name: string;
+  kind: "baseline" | "candidate";
+  wape: number | null;
+  mase: number | null;
+  total_error: number | null;
+  coverage: number | null;
+};
+
+type Range = { forecast: number; low: number | null; high: number | null };
+
+export type SeriesForecast = {
+  status: "tested" | "not_tested";
+  why: string;
+  chosen_model: string;
+  models: ForecastModelScores[];
+  folds: number;
+  first_test_day?: string;
+  history: { day: string; actual: number }[];
+  forecast: ({ day: string } & Range)[];
+  next_30_days: Range;
+};
+
+export type DemandForecastReport = ReportBase & {
+  forecast: {
+    measure: ForecastMeasure;
+    horizon_days: number;
+    total: SeriesForecast;
+    categories: ({ category: string } & SeriesForecast)[];
+  } | null;
+};
+
+/** Daily demand forecast for the whole business and each category. The period buttons do not apply. */
+export function demandForecastPath(
+  organizationId: string,
+  marketplace: string,
+  measure: ForecastMeasure,
+): string {
+  const params = new URLSearchParams({
+    organization_id: organizationId,
+    measure,
+  });
+  if (marketplace) params.set("marketplace", marketplace);
+  return `/api/v1/forecasts/demand?${params}`;
+}
+
+export type ProductForecastRow = {
+  style_code: string;
+  product_name: string;
+  category: string | null;
+  status: "forecast" | "untested" | "insufficient_data";
+  weeks_of_history: number;
+  average_per_week: number;
+  stockout_weeks: number;
+  history: { week_end: string; units: number | null; stockout: boolean }[];
+  forecast: ({ week_end: string } & Range)[];
+  next_4_weeks: Range | null;
+};
+
+export type ProductForecastReport = ReportBase & {
+  forecast: {
+    weeks_ahead: number;
+    last_week_end: string;
+    stock_history_available: boolean;
+    rules: {
+      min_units_per_week: number;
+      min_history_weeks: number;
+      in_stock_share: number;
+    };
+    model: {
+      tested: boolean;
+      chosen_model: string;
+      why: string;
+      models: ForecastModelScores[];
+      folds: number;
+    };
+    counts: { forecast: number; untested: number; insufficient_data: number };
+    products: ProductForecastRow[];
+  } | null;
+};
+
+/** Weekly forecast per product. Stock is shared across marketplaces, so there is no marketplace choice. */
+export function productForecastPath(organizationId: string): string {
+  return `/api/v1/forecasts/products?${new URLSearchParams({ organization_id: organizationId })}`;
 }

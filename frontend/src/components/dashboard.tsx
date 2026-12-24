@@ -5,6 +5,8 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { AppHeader, useSignOut } from "@/components/app-header";
 import { ChurnRisk } from "@/components/customers/churn-risk";
 import { CustomerSegments } from "@/components/customers/customer-segments";
+import { DemandForecast } from "@/components/forecast/demand-forecast";
+import { ProductForecast } from "@/components/forecast/product-forecast";
 import { SalesOverview } from "@/components/overview/sales-overview";
 import { CategoryAnalytics } from "@/components/products/category-analytics";
 import { ProductDetail } from "@/components/products/product-detail";
@@ -92,6 +94,8 @@ const PAGES = {
   product: ProductDetail,
   customers: CustomerSegments,
   churn: ChurnRisk,
+  forecast: DemandForecast,
+  forecast_products: ProductForecast,
 };
 
 function Welcome({
