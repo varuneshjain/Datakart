@@ -12,6 +12,7 @@ Nothing is saved: everything happens inside one transaction that is undone.
 """
 
 import argparse
+import math
 from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from uuid import uuid4
@@ -22,6 +23,7 @@ from sqlalchemy import text
 from app.analytics.products import (
     DEFAULT_WEIGHTS, MIN_DELIVERED_FOR_RETURNS, MIN_UNITS_FOR_MARGIN, SLOW_COVER_DAYS, category_report, product_detail,
     product_report)
+from app.analytics.customers import STABLE_ENOUGH, segment_report
 from app.analytics.sales import RETURN_WINDOW_DAYS, TOP_PRODUCTS, Filters, months_between, sales_report
 from scripts.admin_database import APP_ROLE, get_admin_engine
 
@@ -512,6 +514,80 @@ def check_product_detail(connection, organization_id, data: dict, name: str, sta
     report(f"{name}: one product ({style_code}), with sizes, colours and stock", problems)
 
 
+def check_segments(connection, organization_id, data: dict, name: str, reference: date,
+                   marketplace: str | None = None) -> None:
+    """RFM for every customer, worked out again in Pandas, and K-Means checked for repeatability."""
+    global compared
+    first = min(data["items"]["order_day"])
+    sql = segment_report(connection, Filters(organization_id, reference - timedelta(days=364), reference,
+                                             marketplace), first)
+    df = data["items"]
+    df = df[(df["order_type"] == "consumer") & (df["order_day"] <= reference)]
+    if marketplace:
+        df = df[df["marketplace_id"] == marketplace]
+    df = df[~df["status"].isin(["cancelled", "rto"])].copy()
+    orders = read("orders")[["order_id", "customer_id"]]
+    refs = read("customers")[["customer_id", "external_customer_ref"]]
+    df = df.merge(orders, on="order_id").merge(refs, on="customer_id")
+    value = df["quantity"] * df["unit_selling_price"]
+    df["net"] = value - df["refund"] - (value - df["refund"]) * df["gst_rate_percent"] / (100 + df["gst_rate_percent"])
+    recent = df[df["order_day"] > reference - timedelta(days=365)]
+
+    rfm = pd.DataFrame({
+        "last": df.groupby("external_customer_ref")["order_day"].max(),
+        "orders_365": recent.groupby("external_customer_ref")["order_id"].nunique(),
+        "net_sales_365": recent.groupby("external_customer_ref")["net"].sum(),
+    }).fillna({"orders_365": 0, "net_sales_365": 0.0})
+    rfm["recency_days"] = [(reference - d).days for d in rfm["last"]]
+    rfm["r"] = pd.cut(rfm["recency_days"], [-1, 30, 60, 120, 240, 10**6], labels=[5, 4, 3, 2, 1]).astype(int)
+    rfm["f"] = pd.cut(rfm["orders_365"], [-1, 1, 2, 4, 7, 10**6], labels=[1, 2, 3, 4, 5]).astype(int)
+    position = rfm["net_sales_365"].round(2).rank(method="max")
+    rfm["m"] = [math.ceil(p * 5 / len(rfm)) for p in position]
+    rfm["segment"] = [
+        "Champions" if r >= 4 and f >= 4 else "Loyal" if r >= 3 and f >= 3 else "Promising" if r >= 3
+        else "At risk" if f >= 3 else "Hibernating" for r, f in zip(rfm["r"], rfm["f"])]
+
+    problems = []
+    got = {c["customer"]: c for c in sql["customers"]}
+    compared += 1
+    if set(got) != set(rfm.index):
+        problems.append(f"customers: Pandas {len(rfm)}, SQL {len(got)}")
+    for ref, row in rfm.iterrows():
+        mine = got.get(ref)
+        if mine is None:
+            continue
+        for key in ("recency_days", "orders_365", "r", "f", "m", "segment"):
+            compared += 1
+            if mine[key] != (row[key] if key == "segment" else int(row[key])):
+                problems.append(f"{ref} {key}: Pandas {row[key]}, SQL {mine[key]}")
+        compared += 1
+        if abs(mine["net_sales_365"] - row["net_sales_365"]) > 0.011:
+            problems.append(f"{ref} net sales: Pandas {row['net_sales_365']:.2f}, SQL {mine['net_sales_365']}")
+    counts = rfm["segment"].value_counts()
+    for seg in sql["segments"]:
+        compared += 1
+        if seg["customers"] != int(counts.get(seg["name"], 0)):
+            problems.append(f"{seg['name']}: Pandas {int(counts.get(seg['name'], 0))}, SQL {seg['customers']}")
+    report(f"{name}: RFM scores and segment of all {len(rfm)} customers", problems)
+
+    problems = []
+    km = sql["kmeans"]
+    if km is None:
+        problems.append("K-Means did not run")
+    else:
+        again = segment_report(connection, Filters(organization_id, reference - timedelta(days=364), reference,
+                                                   marketplace), first)["kmeans"]
+        compared += 3
+        if [c["customers"] for c in again["clusters"]] != [c["customers"] for c in km["clusters"]]:
+            problems.append("a second run gave different clusters")
+        if sum(c["customers"] for c in km["clusters"]) != len(rfm):
+            problems.append("cluster sizes do not add up to the customers")
+        stable = [t for t in km["tried"] if t["stability"] >= STABLE_ENOUGH] or km["tried"]
+        if km["chosen_clusters"] != max(stable, key=lambda t: (t["silhouette"], -t["k"]))["k"]:
+            problems.append("the chosen cluster count is not the best stable one")
+    report(f"{name}: K-Means repeats exactly and picks the best stable cluster count", problems)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("business", help="Name of the business that holds the demo data")
@@ -565,6 +641,9 @@ def main() -> None:
                                  last - timedelta(days=89), last, best)
             check_product_detail(connection, organization_id, data, "Product page, last 12 months, Myntra only",
                                  last - timedelta(days=364), last, best, "myntra")
+            check_segments(connection, organization_id, data, "Customers on the last day", last)
+            check_segments(connection, organization_id, data, "Customers 90 days earlier, Myntra only",
+                           last - timedelta(days=90), "myntra")
         finally:
             transaction.rollback()
 

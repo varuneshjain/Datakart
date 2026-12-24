@@ -115,6 +115,37 @@ needs 20+ delivered units. "Fastest growing" needs sales in the period before.
 
 Sizes and colours use the same numbers per variant. Their cost is the one in force on the period's last day.
 
+## Customers
+
+Only customer orders count; Blinkit and Zepto purchase orders have no customer. An order counts if at least
+one of its items was not cancelled or sent back (RTO). Customers are looked at on one **reference day**:
+the last day with data, unless another day is chosen.
+
+| Score | 5 | 4 | 3 | 2 | 1 |
+|---|---|---|---|---|---|
+| **R**ecency: days since the last order | 0–30 | 31–60 | 61–120 | 121–240 | more than 240 |
+| **F**requency: orders in the last 365 days | 8 or more | 5–7 | 3–4 | 2 | 0–1 |
+| **M**onetary: net sales in the last 365 days | top fifth | next fifth | middle fifth | next fifth | bottom fifth |
+
+Equal net sales share the higher monetary score.
+
+| Segment | Rule | Meaning |
+|---|---|---|
+| Champions | R 4–5 and F 4–5 | Bought recently and often |
+| Loyal | R 3–5 and F 3–5, not Champions | Buy regularly |
+| Promising | R 3–5 and F 1–2 | Bought recently, not often yet |
+| At risk | R 1–2 and F 3–5 | Used to buy often, not lately |
+| Hibernating | R 1–2 and F 1–2 | Bought rarely, long ago |
+
+The segments use R and F only, so every customer lands in exactly one segment and the reason is easy to see.
+M is shown for each customer and used by K-Means.
+
+**K-Means (comparison only).** Features: log of recency, frequency and net sales, scaled. 2 to 6 clusters
+are tried. Stability: the clusters are found again on five 80% samples and compared (adjusted Rand index).
+The chosen count has the best silhouette score among those with stability 0.8 or more. Clusters are numbered
+by average net sales, largest first, and are not named, because K-Means gives no guaranteed meaning.
+It needs at least 50 customers.
+
 ## Periods
 
 - Both the start and the end date are included.

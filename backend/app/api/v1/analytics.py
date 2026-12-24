@@ -7,6 +7,7 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException, Path, Query
 from sqlalchemy import text
 
+from app.analytics.customers import segment_report
 from app.analytics.products import DEFAULT_WEIGHTS, category_report, product_detail, product_report
 from app.analytics.sales import IST, RETURN_WINDOW_DAYS, Filters, data_range, sales_report
 from app.core.auth import CurrentUser
@@ -157,3 +158,20 @@ def categories(
     """Every category with its numbers and growth, and net sales by month and category."""
     return run_report(user, organization_id, start, end, marketplace, period,
                       lambda session, filters, as_of: category_report(session, filters))
+
+
+@router.get("/customers/segments")
+def customer_segments(
+    user: CurrentUser,
+    organization_id: UUID,
+    end: date | None = None,
+    marketplace: Marketplace = None,
+) -> dict:
+    """RFM segments of customers on one day (default: the last day with data), with K-Means as a comparison.
+
+    Only customer orders count. Blinkit and Zepto purchase orders have no customer.
+    """
+    start = end - timedelta(days=364) if end else None
+    return run_report(user, organization_id, start, end, marketplace, None,
+                      lambda session, filters, as_of: segment_report(
+                          session, filters, (data_range(session, organization_id) or (None,))[0]))

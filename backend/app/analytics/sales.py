@@ -76,6 +76,7 @@ base as (
     select
         o.id as order_id,
         o.order_type,
+        o.customer_id,
         o.marketplace_id,
         m.name as marketplace_name,
         m.sort_order as marketplace_order,

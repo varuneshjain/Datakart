@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 import pytest
 from fastapi.testclient import TestClient
 
+from app.analytics.customers import frequency_score, kmeans_comparison, monetary_scores, recency_score, segment
 from app.analytics.sales import EMPTY, Filters, months_between, summary
 from app.core.auth import User, get_current_user
 from app.main import app
@@ -175,3 +176,40 @@ def test_product_page_needs_one_weight(signed_in) -> None:
 
     assert response.status_code == 400
     assert response.json()["message"] == "Give at least one score weight above 0."
+
+
+# ------------------------------------------------------------ customer segments
+
+@pytest.mark.parametrize(("days", "score"), [(0, 5), (30, 5), (31, 4), (60, 4), (120, 3), (240, 2), (241, 1)])
+def test_recency_score_edges(days, score) -> None:
+    assert recency_score(days) == score
+
+
+@pytest.mark.parametrize(("orders", "score"), [(0, 1), (1, 1), (2, 2), (3, 3), (4, 3), (5, 4), (7, 4), (8, 5)])
+def test_frequency_score_edges(orders, score) -> None:
+    assert frequency_score(orders) == score
+
+
+def test_monetary_scores_split_into_fifths_and_ties_share() -> None:
+    assert monetary_scores([10, 20, 30, 40, 50]) == [1, 2, 3, 4, 5]
+    assert monetary_scores([5, 5, 5, 5, 100]) == [4, 4, 4, 4, 5]
+
+
+@pytest.mark.parametrize(("r", "f", "name"), [
+    (5, 5, "Champions"), (4, 4, "Champions"), (3, 5, "Loyal"), (5, 3, "Loyal"),
+    (5, 1, "Promising"), (3, 2, "Promising"), (2, 5, "At risk"), (1, 3, "At risk"), (2, 2, "Hibernating"),
+])
+def test_segment_rules(r, f, name) -> None:
+    assert segment(r, f) == name
+
+
+def test_kmeans_needs_enough_customers() -> None:
+    few = [{"recency_days": 1, "orders_365": 1, "net_sales_365": 100.0, "segment": "Promising"}] * 10
+
+    assert kmeans_comparison(few) is None
+
+
+def test_segments_need_sign_in() -> None:
+    response = TestClient(app).get("/api/v1/customers/segments", params={"organization_id": str(ORG)})
+
+    assert response.status_code == 401
