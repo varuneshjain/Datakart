@@ -13,6 +13,7 @@ from app.analytics.products import DEFAULT_WEIGHTS, category_report, product_det
 from app.analytics.sales import IST, RETURN_WINDOW_DAYS, Filters, data_range, sales_report
 from app.core.auth import CurrentUser
 from app.core.database import user_session
+from app.ml import forecast
 from app.ml.churn import cached, train_and_score
 from app.ml.snapshots import build as build_snapshots
 from app.ml.snapshots import load_activity
@@ -241,3 +242,32 @@ def customer_churn(
     """
     return run_report(user, organization_id, None, None, marketplace, None,
                       lambda session, filters, as_of: churn_report(session, organization_id, marketplace))
+
+
+def forecast_report(session, organization_id: UUID, marketplace: str | None, measure: str) -> dict:
+    """Backtest the forecast models on this business's demand and forecast the next 30 days."""
+    found = data_range(session, organization_id)
+    demand = forecast.load_demand(session, organization_id, marketplace)
+    if not found or demand.empty:
+        return {"forecast": None}
+    first_day, last_day = found
+    key = (str(organization_id), marketplace, measure, first_day, last_day, forecast.data_key(demand))
+    result = forecast.cached(key, lambda: forecast.demand_forecast(demand, first_day, last_day, measure))
+    return {"forecast": result}
+
+
+@router.get("/forecasts/demand")
+def demand_forecast(
+    user: CurrentUser,
+    organization_id: UUID,
+    marketplace: Marketplace = None,
+    measure: Literal["units", "value"] = "units",
+) -> dict:
+    """Daily demand forecast for the next 30 days, for the whole business and each category.
+
+    Each forecast's model is chosen by rolling backtests and comes with an 80% range built from
+    its own past errors. Customer orders only; cancelled items and platform purchase orders are left out.
+    """
+    return run_report(user, organization_id, None, None, marketplace, None,
+                      lambda session, filters, as_of: forecast_report(session, organization_id,
+                                                                      marketplace, measure))

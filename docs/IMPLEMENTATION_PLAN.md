@@ -393,7 +393,7 @@ Effort is a rough estimate in working days for one developer using Cursor. It is
 - [x] Two churn models, evaluation report ([CHURN_EVALUATION.md](CHURN_EVALUATION.md)), reasons and display gate
 
 **Phase 7**
-- [ ] Baselines, candidates and rolling backtests
+- [ ] Baselines, candidates and rolling backtests (whole business and categories done; products next)
 - [ ] Forecast page with uncertainty ranges
 - [ ] Reorder point, safety stock, stockout and overstock alerts
 

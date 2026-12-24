@@ -193,6 +193,35 @@ The features must be the same. `scripts/check_snapshots.py` runs this on the rea
   left out.
 - **Report:** `scripts/churn_report.py "Business name" --save` writes [CHURN_EVALUATION.md](CHURN_EVALUATION.md).
 
+## Demand forecast
+
+- **Demand:** units, or order value (₹, GST included, before returns), of customer orders per IST day.
+  Cancelled items are left out. Blinkit and Zepto purchase orders are left out because they are bulk and
+  irregular. Returns do not reduce demand: the customer still wanted the item.
+- **Series:** the whole business and each category, daily, for the next 30 days. Days with no orders count as 0.
+  Product forecasts come in the next step. Stockout days are not removed at this level, because one variant out
+  of stock does not stop a whole category selling; they will be removed for products.
+- **Models:** baselines are the 28-day average and the same day last week. Candidates are exponential smoothing
+  with a damped trend (fitted on the last year; a weekly pattern is added only if a Kruskal-Wallis test over the
+  last 16 weeks finds one at p < 0.01) and TSB, which smooths the chance of a sale and its size separately.
+  The plan's cross-product gradient-boosting model needs many series, so it is left for products.
+- **Rolling backtests:** up to 12 start days, 14 days apart, the latest 30 days before the last day with data.
+  Each model sees only the days before each start day, and needs at least 180 of them. With fewer than 6
+  backtests, no model is tested and the page shows the 28-day average, labelled "untested".
+- **Metrics:** WAPE = Σ|actual − forecast| ÷ Σ actual over all backtest days. MASE = average daily error ÷ the
+  average |day − same day a week earlier| in the history before the start (lower is better; above 1 is normal for
+  30 days ahead). 30-day total off by = |forecast 30-day total − actual| ÷ actual, averaged over backtests.
+- **Choice:** a candidate is used only if its WAPE is at least 1 percentage point lower than the best baseline's
+  and its MASE is lower too. Otherwise the baseline with the lowest WAPE is used.
+- **80% range:** the 10th and 90th percentile of the used model's backtest errors, per forecast week. Errors are
+  divided by the demand level before each start (the last 28 days' average) and multiplied by today's level, so
+  ranges learnt when the business was small still fit after it grew. The range for the 30-day total uses the
+  backtests' 30-day total errors, not a sum of daily ranges. The range can sit mostly above the forecast when past
+  forecasts were usually too low. Coverage is tested honestly: each backtest from the 5th on is checked against a
+  range built only from earlier backtests.
+- **Not claimed:** 18 months is less than two yearly cycles, so no yearly season is learnt.
+- **Report:** `scripts/forecast_report.py "Business name" --save` writes [FORECAST_EVALUATION.md](FORECAST_EVALUATION.md).
+
 ## Periods
 
 - Both the start and the end date are included.
