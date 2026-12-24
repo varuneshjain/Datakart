@@ -6,14 +6,16 @@ export function SalesFilters({
   period,
   marketplace,
   onChange,
+  periods = true,
 }: {
   period: QuickPeriod;
   marketplace: string;
   onChange: (next: { period?: QuickPeriod; marketplace?: string }) => void;
+  periods?: boolean;
 }) {
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <div role="group" aria-label="Period" className="flex flex-wrap gap-2">
+      <div role="group" aria-label="Period" className={periods ? "flex flex-wrap gap-2" : "hidden"}>
         {QUICK_PERIODS.map((item) => (
           <button
             key={item.id}

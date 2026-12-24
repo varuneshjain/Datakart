@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { AppHeader, useSignOut } from "@/components/app-header";
+import { CustomerSegments } from "@/components/customers/customer-segments";
 import { SalesOverview } from "@/components/overview/sales-overview";
 import { CategoryAnalytics } from "@/components/products/category-analytics";
 import { ProductDetail } from "@/components/products/product-detail";
@@ -88,6 +89,7 @@ const PAGES = {
   products: ProductIntelligence,
   categories: CategoryAnalytics,
   product: ProductDetail,
+  customers: CustomerSegments,
 };
 
 function Welcome({

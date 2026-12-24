@@ -12,6 +12,7 @@ const LINKS = [
   { href: "/dashboard/sales", label: "Sales", keepsFilters: true },
   { href: "/dashboard/products", label: "Products", keepsFilters: true },
   { href: "/dashboard/categories", label: "Categories", keepsFilters: true },
+  { href: "/dashboard/customers", label: "Customers", keepsFilters: true },
   { href: "/dashboard/import", label: "Import data", keepsFilters: false },
 ];
 

@@ -42,11 +42,23 @@ export function ReportFrame<T extends ReportBase>({
   path,
   isEmpty,
   children,
+  heading,
+  periods = true,
+  emptyText = { title: "No orders in this period", hint: "Choose a longer period or another marketplace." },
+  footnote,
 }: FrameProps & {
   /** The API address for the chosen period and marketplace. */
   path: (organizationId: string, period: QuickPeriod, marketplace: string) => string;
   isEmpty: (report: T) => boolean;
   children: (report: T) => ReactNode;
+  /** Replaces the period title, for pages that look at one day. */
+  heading?: (report: T) => ReactNode;
+  /** false hides the period buttons; the marketplace choice stays. */
+  periods?: boolean;
+  /** What to say when isEmpty is true. */
+  emptyText?: { title: string; hint: string };
+  /** Replaces the note under the page. */
+  footnote?: ReactNode;
 }) {
   const { period, marketplace, change } = useSalesFilters();
   const { report, loading, error, retry } = useReport<T>(path(organization.id, period, marketplace), onSignedOut);
@@ -91,13 +103,19 @@ export function ReportFrame<T extends ReportBase>({
         <div>
           <p className="text-sm font-semibold tracking-wide text-muted uppercase">{title}</p>
           <h1 className="mt-1 font-display text-3xl font-bold sm:text-4xl">
-            {PERIOD_TITLES[report.period.quick ?? "90d"]}{" "}
-            <span className="block text-base font-medium text-muted sm:inline">
-              {dayLabel(report.period.start)} – {dayLabel(report.period.end)}
-            </span>
+            {heading ? (
+              heading(report)
+            ) : (
+              <>
+                {PERIOD_TITLES[report.period.quick ?? "90d"]}{" "}
+                <span className="block text-base font-medium text-muted sm:inline">
+                  {dayLabel(report.period.start)} – {dayLabel(report.period.end)}
+                </span>
+              </>
+            )}
           </h1>
         </div>
-        <SalesFilters period={period} marketplace={marketplace} onChange={change} />
+        <SalesFilters period={period} marketplace={marketplace} onChange={change} periods={periods} />
       </div>
 
       {report.is_demo && (
@@ -114,12 +132,12 @@ export function ReportFrame<T extends ReportBase>({
       <div aria-busy={loading} className={`space-y-6 transition-opacity ${loading ? "opacity-50" : ""}`}>
         {nothing ? (
           <section className="rounded-[28px] bg-white p-6">
-            <h2 className="font-semibold">No orders in this period</h2>
-            <p className="mt-1 text-sm text-muted">Choose a longer period or another marketplace.</p>
+            <h2 className="font-semibold">{emptyText.title}</h2>
+            <p className="mt-1 text-sm text-muted">{emptyText.hint}</p>
           </section>
         ) : (
           <>
-            {openDays !== null && (
+            {openDays !== null && periods && (
               <p className="rounded-2xl bg-white px-5 py-3 text-sm shadow-[0_1px_2px_rgb(18_40_76/0.06)]">
                 <strong className="font-semibold">Provisional.</strong> Customers can still return orders from
                 the last {openDays} days of data, so net sales and profit may still go down.
@@ -129,8 +147,12 @@ export function ReportFrame<T extends ReportBase>({
           </>
         )}
         <p className="text-xs text-muted">
-          Net sales = revenue after returns, RTO and GST. Returns, RTO and order costs count in the period of
-          their order. Advertising and other costs not tied to an order count on the day they were spent.
+          {footnote ?? (
+            <>
+              Net sales = revenue after returns, RTO and GST. Returns, RTO and order costs count in the period of
+              their order. Advertising and other costs not tied to an order count on the day they were spent.
+            </>
+          )}
         </p>
       </div>
     </div>

@@ -188,3 +188,64 @@ export function productPath(
 ): string {
   return `/api/v1/analytics/products/${encodeURIComponent(styleCode)}?${query(organizationId, period, marketplace)}`;
 }
+
+export type SegmentName = "Champions" | "Loyal" | "Promising" | "At risk" | "Hibernating";
+
+export type CustomerRow = {
+  customer: string;
+  marketplace_id: string;
+  city: string | null;
+  state: string | null;
+  recency_days: number;
+  orders_365: number;
+  orders_ever: number;
+  net_sales_365: number;
+  r: number;
+  f: number;
+  m: number;
+  segment: SegmentName;
+  cluster?: number;
+};
+
+export type SegmentReport = ReportBase & {
+  reference_day: string;
+  rules: {
+    lookback_days: number;
+    recency_days: [number, number][];
+    frequency_orders: [number, number][];
+    monetary: string;
+  };
+  customers_count: number;
+  segments: {
+    name: SegmentName;
+    rule: string;
+    meaning: string;
+    action: string;
+    customers: number;
+    share: number | null;
+    net_sales_365: number;
+    average_recency_days: number | null;
+    average_orders_365: number | null;
+  }[];
+  kmeans: {
+    chosen_clusters: number;
+    tried: { k: number; silhouette: number; stability: number }[];
+    agreement_with_rules: number;
+    clusters: {
+      cluster: number;
+      customers: number;
+      average_recency_days: number;
+      average_orders_365: number;
+      average_net_sales_365: number;
+      segments: Record<SegmentName, number>;
+    }[];
+  } | null;
+  customers: CustomerRow[];
+};
+
+/** Customer segments on the last day with data. The period buttons do not apply. */
+export function segmentsPath(organizationId: string, marketplace: string): string {
+  const params = new URLSearchParams({ organization_id: organizationId });
+  if (marketplace) params.set("marketplace", marketplace);
+  return `/api/v1/customers/segments?${params}`;
+}
