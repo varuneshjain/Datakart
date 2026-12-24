@@ -22,8 +22,9 @@ function NavLinks({ query = "" }: { query?: string }) {
   return (
     <>
       {LINKS.map((link) => {
-        // A product's own page belongs under Products.
-        const here = path === link.href || (link.href === "/dashboard/products" && path.startsWith(`${link.href}/`));
+        // A product's own page belongs under Products, and Churn risk under Customers.
+        const nested = link.href === "/dashboard/products" || link.href === "/dashboard/customers";
+        const here = path === link.href || (nested && path.startsWith(`${link.href}/`));
         return (
           <Link
             key={link.href}

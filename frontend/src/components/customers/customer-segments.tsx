@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 
+import { CustomerTabs } from "@/components/customers/customer-tabs";
 import { Panel } from "@/components/overview/charts";
 import { ReportFrame } from "@/components/sales/sales-frame";
 import { MARKETPLACES, segmentsPath, type SegmentName, type SegmentReport } from "@/lib/analytics";
@@ -21,7 +22,9 @@ const MARKETPLACE_NAMES = Object.fromEntries(MARKETPLACES.map((m) => [m.id, m.na
 
 export function CustomerSegments({ organization, onSignedOut }: { organization: Organization; onSignedOut: () => void }) {
   return (
-    <ReportFrame<SegmentReport>
+    <div className="space-y-4">
+      <CustomerTabs />
+      <ReportFrame<SegmentReport>
       title="Customers"
       organization={organization}
       onSignedOut={onSignedOut}
@@ -43,7 +46,8 @@ export function CustomerSegments({ organization, onSignedOut }: { organization: 
       footnote="Customer orders only: an order counts if at least one item was not cancelled or sent back. Frequency and net sales look at the 365 days up to the day shown. Customers are shown by their marketplace ID only."
     >
       {(report) => <Body report={report} />}
-    </ReportFrame>
+      </ReportFrame>
+    </div>
   );
 }
 

@@ -2,7 +2,7 @@
 
 Sales analytics for clothing businesses that sell on Amazon, Flipkart, Meesho, Myntra, Blinkit and Zepto.
 
-**Status: Phase 5 complete (products and categories).** People can create an account, set up their business, upload products and orders from CSV or Excel files, and see sales, profit, returns and costs on the Overview and Sales pages, product lists and scores on the Products page, each product's own page, and category trends on the Categories page. No marketplace is connected yet. The first version will use synthetic demo data and CSV or Excel files.
+**Status: Phase 6 complete (customers: segments and churn risk).** People can create an account, set up their business, upload products and orders from CSV or Excel files, and see sales, profit, returns and costs on the Overview and Sales pages, product lists and scores on the Products page, each product's own page, category trends on the Categories page, and customer segments and churn risk on the Customers page. No marketplace is connected yet. The first version will use synthetic demo data and CSV or Excel files.
 
 ## What you need
 
@@ -111,7 +111,7 @@ After any change to how numbers are calculated, run this in `backend`, with the 
 
 It recalculates every dashboard number with Pandas, checks the worked example from the plan, and saves nothing.
 
-Before training the churn model, run `.\.venv\Scripts\python.exe -m scripts.check_snapshots "Business name"` in `backend`. It builds the monthly customer snapshots and checks that no future data leaks into them.
+Before training the churn model, run `.\.venv\Scripts\python.exe -m scripts.check_snapshots "Business name"` in `backend`. It builds the monthly customer snapshots and checks that no future data leaks into them. Then `.\.venv\Scripts\python.exe -m scripts.churn_report "Business name" --save` trains the model and writes `docs/CHURN_EVALUATION.md`.
 
 ## Change the database
 

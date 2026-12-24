@@ -171,6 +171,28 @@ test 31/08/2026, as in the plan. The snapshot on the last day of data has no lab
 **Leakage test:** every snapshot is built twice, once with all data and once with everything after S deleted.
 The features must be the same. `scripts/check_snapshots.py` runs this on the real database.
 
+## Churn model
+
+- **Models:** logistic regression and random forest, trained on the training snapshots, both compared with a
+  **simple rule**: the churn rate of training customers with similar days since their last order
+  (bands: 0–30, 31–60, 61–90, 91–180, 181–365, over 365 days).
+- **Features used:** days since the last and the first order, orders in the last 90 days and the last year,
+  average order value, return rate, and the marketplace. The other snapshot features repeat these and only
+  made the model's weights cancel out.
+- **Metrics on the test snapshot:** PR-AUC, ROC-AUC, Brier score and top-decile lift (churn rate among the 10%
+  most at risk ÷ the overall churn rate).
+- **Choice:** logistic regression is kept unless random forest's PR-AUC is at least 0.02 higher and its Brier
+  score is not worse.
+- **Display gate:** the model is shown only if it beats the simple rule (PR-AUC by 0.01, and ROC-AUC) and the test
+  snapshot has at least 100 customers who churned and 100 who stayed. Otherwise the page shows a risk level from
+  days since the last order only (high after 120 days, medium after 60), labelled "Simple rule, not the model".
+- **Risk levels:** high from 70% churn risk, medium from 40%.
+- **Reasons:** for each medium or high risk customer, up to three features that raise the risk most: how much the
+  risk (in log-odds) would fall if that one feature had the typical training value.
+- **Who is listed:** customers who ordered in the last year. Those with no order for over a year are counted but
+  left out.
+- **Report:** `scripts/churn_report.py "Business name" --save` writes [CHURN_EVALUATION.md](CHURN_EVALUATION.md).
+
 ## Periods
 
 - Both the start and the end date are included.

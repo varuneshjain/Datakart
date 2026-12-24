@@ -249,3 +249,40 @@ export function segmentsPath(organizationId: string, marketplace: string): strin
   if (marketplace) params.set("marketplace", marketplace);
   return `/api/v1/customers/segments?${params}`;
 }
+
+export type RiskLevel = "High" | "Medium" | "Low";
+
+type ModelScores = { pr_auc: number; roc_auc: number; brier: number; top_decile_lift: number };
+
+export type ChurnReport = ReportBase & {
+  model: {
+    plan: { train: string[]; test: string };
+    train_rows: number;
+    test_counts: { churned: number; stayed: number };
+    metrics: { simple_rule: ModelScores; logistic_regression: ModelScores; random_forest: ModelScores };
+    chosen_model: "logistic_regression" | "random_forest";
+    features: string[];
+    shown: boolean;
+    why: string;
+    calibration: { customers: number; predicted: number; actual: number }[];
+  } | null;
+  levels: Partial<Record<RiskLevel, { customers: number; spend_365: number }>>;
+  lost_customers: number;
+  customers: {
+    customer: string;
+    marketplace_id: string;
+    city: string | null;
+    recency_days: number;
+    orders_365: number;
+    spend_365: number;
+    probability: number | null;
+    level: RiskLevel;
+    reasons: string[];
+  }[];
+};
+
+export function churnPath(organizationId: string, marketplace: string): string {
+  const params = new URLSearchParams({ organization_id: organizationId });
+  if (marketplace) params.set("marketplace", marketplace);
+  return `/api/v1/customers/churn?${params}`;
+}

@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { AppHeader, useSignOut } from "@/components/app-header";
+import { ChurnRisk } from "@/components/customers/churn-risk";
 import { CustomerSegments } from "@/components/customers/customer-segments";
 import { SalesOverview } from "@/components/overview/sales-overview";
 import { CategoryAnalytics } from "@/components/products/category-analytics";
@@ -90,6 +91,7 @@ const PAGES = {
   categories: CategoryAnalytics,
   product: ProductDetail,
   customers: CustomerSegments,
+  churn: ChurnRisk,
 };
 
 function Welcome({

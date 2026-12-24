@@ -1,6 +1,6 @@
 # MarketMind AI: Implementation Plan
 
-Status: **Phases 1 to 5 are complete. Phase 6 is next.**
+Status: **Phases 1 to 6 are complete. Phase 7 is next.**
 Written: 16/12/2026. Last updated: 22/12/2026.
 Scope: architecture, folder structure, roadmap, dependencies and acceptance criteria.
 
@@ -390,7 +390,7 @@ Effort is a rough estimate in working days for one developer using Cursor. It is
 **Phase 6**
 - [x] RFM rules and K-Means comparison, on the Customers page (cross-checked with Pandas)
 - [x] Snapshot builder with leakage tests (`scripts/check_snapshots.py`)
-- [ ] Two churn models, evaluation report, reasons and display gate
+- [x] Two churn models, evaluation report ([CHURN_EVALUATION.md](CHURN_EVALUATION.md)), reasons and display gate
 
 **Phase 7**
 - [ ] Baselines, candidates and rolling backtests

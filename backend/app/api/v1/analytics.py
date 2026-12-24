@@ -4,6 +4,7 @@ from datetime import date, datetime, timedelta
 from typing import Annotated, Literal
 from uuid import UUID
 
+import pandas as pd
 from fastapi import APIRouter, HTTPException, Path, Query
 from sqlalchemy import text
 
@@ -12,6 +13,9 @@ from app.analytics.products import DEFAULT_WEIGHTS, category_report, product_det
 from app.analytics.sales import IST, RETURN_WINDOW_DAYS, Filters, data_range, sales_report
 from app.core.auth import CurrentUser
 from app.core.database import user_session
+from app.ml.churn import cached, train_and_score
+from app.ml.snapshots import build as build_snapshots
+from app.ml.snapshots import load_activity
 
 router = APIRouter(prefix="/api/v1", tags=["Analytics"])
 
@@ -175,3 +179,65 @@ def customer_segments(
     return run_report(user, organization_id, start, end, marketplace, None,
                       lambda session, filters, as_of: segment_report(
                           session, filters, (data_range(session, organization_id) or (None,))[0]))
+
+
+def churn_report(session, organization_id: UUID, marketplace: str | None) -> dict:
+    """Train or reuse the churn model for this business, then list customers at risk."""
+    items, returns = load_activity(session, organization_id)
+    found = data_range(session, organization_id)
+    if items.empty or not found:
+        return {"model": None, "customers": [], "levels": {}, "lost_customers": 0}
+    last_day = found[1]
+    key = (str(organization_id), last_day, len(items), float(items["value"].sum()), len(returns),
+           int(returns["quantity"].sum()) if len(returns) else 0)
+    first_day = items["order_day"].min().date()
+    result = cached(key, lambda: train_and_score(build_snapshots(items, returns, first_day, last_day)))
+    if result is None:
+        return {"model": None, "customers": [], "levels": {}, "lost_customers": 0}
+
+    refs = {str(row.id): row for row in session.execute(
+        text("select id, external_customer_ref, city from app.customers where organization_id = :org"),
+        {"org": organization_id})}
+    scored = result["scored"]
+    if marketplace:
+        scored = scored[scored["marketplace_id"] == marketplace]
+    lost = scored[scored["recency_days"] > 365]
+    active = scored[scored["recency_days"] <= 365]
+    rank = {"High": 0, "Medium": 1, "Low": 2}
+    # Within each risk level, the customers worth most come first.
+    active = active.assign(order=active["level"].map(rank)).sort_values(
+        ["order", "spend_365", "probability"], ascending=[True, False, False])
+    customers = []
+    for row in active.itertuples():
+        ref = refs.get(row.customer_id)
+        customers.append({
+            "customer": ref.external_customer_ref if ref else row.customer_id,
+            "marketplace_id": row.marketplace_id,
+            "city": ref.city if ref else None,
+            "recency_days": int(row.recency_days),
+            "orders_365": int(row.orders_365),
+            "spend_365": round(float(row.spend_365), 2),
+            "probability": None if pd.isna(row.probability) else round(float(row.probability), 3),
+            "level": row.level,
+            "reasons": row.reasons,
+        })
+    levels = {level: {"customers": int((active["level"] == level).sum()),
+                      "spend_365": round(float(active.loc[active["level"] == level, "spend_365"].sum()), 2)}
+              for level in ("High", "Medium", "Low")}
+    model = {name: value for name, value in result.items() if name != "scored"}
+    return {"model": model, "levels": levels, "lost_customers": int(len(lost)), "customers": customers}
+
+
+@router.get("/customers/churn")
+def customer_churn(
+    user: CurrentUser,
+    organization_id: UUID,
+    marketplace: Marketplace = None,
+) -> dict:
+    """Churn risk of each customer who ordered in the last 365 days, with the model's test results.
+
+    Churn: no order in the next 90 days. If the model does not beat the simple rule, or the test
+    has fewer than 100 customers in either class, only the simple rule's risk level is given.
+    """
+    return run_report(user, organization_id, None, None, marketplace, None,
+                      lambda session, filters, as_of: churn_report(session, organization_id, marketplace))
