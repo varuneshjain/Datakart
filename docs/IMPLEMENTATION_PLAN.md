@@ -388,8 +388,8 @@ Effort is a rough estimate in working days for one developer using Cursor. It is
 - [x] Category comparison and trend; product detail page with sizes, colours and stock (all cross-checked with Pandas)
 
 **Phase 6**
-- [x] RFM rules and K-Means comparison (backend and Pandas cross-check; the Customers page comes next)
-- [ ] Snapshot builder with leakage tests
+- [x] RFM rules and K-Means comparison, on the Customers page (cross-checked with Pandas)
+- [x] Snapshot builder with leakage tests (`scripts/check_snapshots.py`)
 - [ ] Two churn models, evaluation report, reasons and display gate
 
 **Phase 7**

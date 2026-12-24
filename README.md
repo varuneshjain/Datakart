@@ -111,6 +111,8 @@ After any change to how numbers are calculated, run this in `backend`, with the 
 
 It recalculates every dashboard number with Pandas, checks the worked example from the plan, and saves nothing.
 
+Before training the churn model, run `.\.venv\Scripts\python.exe -m scripts.check_snapshots "Business name"` in `backend`. It builds the monthly customer snapshots and checks that no future data leaks into them.
+
 ## Change the database
 
 Add a new numbered file in `database/migrations`, such as `0002_products.sql`, then run `.\.venv\Scripts\python.exe -m scripts.migrate` in `backend`. Never edit a file that has already been applied.

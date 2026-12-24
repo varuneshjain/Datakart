@@ -146,6 +146,31 @@ The chosen count has the best silhouette score among those with stability 0.8 or
 by average net sales, largest first, and are not named, because K-Means gives no guaranteed meaning.
 It needs at least 50 customers.
 
+## Churn snapshots
+
+**Churn:** a customer with at least one earlier order who places no order in the next 90 days.
+
+A **snapshot** looks at every customer on one month's last day S. Its features use only what was known on S:
+
+| Feature | Meaning |
+|---|---|
+| recency_days, tenure_days | Days since the last and the first order |
+| orders_30, orders_90, orders_365, orders_ever | Orders placed in those days up to S |
+| spend_90, spend_365, average_order_value_365 | Value of orders placed, GST included, before returns |
+| average_days_between_orders | Days from the first order to S ÷ (orders − 1) |
+| delivered_units_365, returned_units_365, return_rate_365 | Units delivered on or before S, and returns received on or before S |
+
+An item's final status (returned, cancelled, RTO) is not even loaded, because on S it was often not known yet.
+Orders are counted as placed, because a cancellation is only known later.
+
+**Which snapshots:** month ends with at least 180 days of data before them and 90 days after.
+The last one is the **test** snapshot. The **training** snapshots are those whose 90 days end before the test
+day, so no training outcome overlaps the test. For the demo data: training 30/11/2025 to 31/05/2026,
+test 31/08/2026, as in the plan. The snapshot on the last day of data has no label yet; the model will score it.
+
+**Leakage test:** every snapshot is built twice, once with all data and once with everything after S deleted.
+The features must be the same. `scripts/check_snapshots.py` runs this on the real database.
+
 ## Periods
 
 - Both the start and the end date are included.
