@@ -103,6 +103,18 @@ The minimums keep a product with two sales from topping a list by chance.
 On the Categories page the same idea applies: "Best gross margin" needs 10+ units sold and "Most returned"
 needs 20+ delivered units. "Fastest growing" needs sales in the period before.
 
+### One product's page
+
+| Number | How it is calculated |
+|---|---|
+| Order costs | Commission, shipping, platform fees, return shipping and damaged-return write-offs tied to this product's own order items |
+| After order costs | Gross profit − order costs. Advertising and costs not tied to an order are not split by product, so the page shows this instead of net profit |
+| Units in stock | Stock of all sizes and colours on the last count on or before the period's end |
+| Days of cover | Units in stock ÷ units sold per day in the period |
+| Score and rank | The same score as on the Products page, with the default weights, ranked among all products that sold |
+
+Sizes and colours use the same numbers per variant. Their cost is the one in force on the period's last day.
+
 ## Periods
 
 - Both the start and the end date are included.

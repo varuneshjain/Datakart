@@ -1,9 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 
 import { Panel } from "@/components/overview/charts";
 import { ReportFrame } from "@/components/sales/sales-frame";
+import { useFilterQuery } from "@/components/sales/use-sales-report";
 import {
   DEFAULT_WEIGHTS,
   productsPath,
@@ -60,6 +62,7 @@ export function ProductIntelligence({
 // ------------------------------------------------------------ the four lists
 
 function Lists({ report }: { report: ProductReport }) {
+  const filters = useFilterQuery();
   const byCode = new Map(report.products.map((product) => [product.style_code, product]));
   const pick = (codes: string[]) => codes.map((code) => byCode.get(code)).filter((p): p is ProductRow => !!p);
   const { thresholds: t } = report;
@@ -119,10 +122,14 @@ function Lists({ report }: { report: ProductReport }) {
               {list.rows.map((product, rank) => (
                 <li key={product.style_code} className="flex items-baseline gap-3 text-sm">
                   <span className="w-5 flex-none text-right opacity-75 tabular-nums">{rank + 1}</span>
-                  <span className="min-w-0 flex-1 truncate" title={`${product.product_name} · ${product.style_code}`}>
+                  <Link
+                    href={`/dashboard/products/${encodeURIComponent(product.style_code)}${filters}`}
+                    className="min-w-0 flex-1 truncate hover:underline"
+                    title={`${product.product_name} · ${product.style_code}`}
+                  >
                     {product.product_name}
                     <span className="ml-2 text-xs opacity-75">{product.category}</span>
-                  </span>
+                  </Link>
                   <strong className="flex-none tabular-nums">{list.value(product)}</strong>
                 </li>
               ))}
@@ -163,6 +170,7 @@ function ScoreTable({
   onDraft: (weights: ScoreWeights) => void;
 }) {
   const [sort, setSort] = useState<{ key: SortKey; descending: boolean }>({ key: "score", descending: true });
+  const filters = useFilterQuery();
   const total = Object.values(draft).reduce((sum, value) => sum + value, 0);
 
   const rows = useMemo(() => {
@@ -259,9 +267,13 @@ function ScoreTable({
             {rows.map((p) => (
               <tr key={p.style_code} className="border-t border-line">
                 <td className="py-2 pr-3">
-                  <p className="max-w-64 truncate" title={p.product_name}>
+                  <Link
+                    href={`/dashboard/products/${encodeURIComponent(p.style_code)}${filters}`}
+                    className="block max-w-64 truncate font-medium hover:underline"
+                    title={p.product_name}
+                  >
                     {p.product_name}
-                  </p>
+                  </Link>
                   <p className="text-xs text-muted">
                     {p.style_code} · {p.category}
                   </p>

@@ -1,6 +1,6 @@
 # MarketMind AI: Implementation Plan
 
-Status: **Phases 1 to 4 are complete. Phase 5 is next.**
+Status: **Phases 1 to 5 are complete. Phase 6 is next.**
 Written: 16/12/2026. Last updated: 22/12/2026.
 Scope: architecture, folder structure, roadmap, dependencies and acceptance criteria.
 
@@ -383,9 +383,9 @@ Effort is a rough estimate in working days for one developer using Cursor. It is
 - [x] Faster read rules (migration 0004): the dashboard went from about 6.5 seconds to 0.3 seconds
 
 **Phase 5**
-- [ ] Best sellers, slow movers, high-margin and high-return lists
-- [ ] Product score with visible weights
-- [ ] Category comparison and trend; product detail page
+- [x] Best sellers, slow movers, high-margin and high-return lists
+- [x] Product score with visible weights (weights change on the Products page)
+- [x] Category comparison and trend; product detail page with sizes, colours and stock (all cross-checked with Pandas)
 
 **Phase 6**
 - [ ] RFM rules and K-Means comparison

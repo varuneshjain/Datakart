@@ -144,3 +144,47 @@ export type CategoryReport = ReportBase & {
 export function categoriesPath(organizationId: string, period: QuickPeriod, marketplace: string): string {
   return `/api/v1/analytics/categories?${query(organizationId, period, marketplace)}`;
 }
+
+/** Numbers plus the costs tied to a product's own order items. */
+export type WithOrderCosts = Numbers & {
+  order_costs: number;
+  after_order_costs: number;
+  after_order_costs_margin: number | null;
+};
+
+export type ProductDetail = ReportBase & {
+  product: { style_code: string; product_name: string; category: string };
+  weights: ScoreWeights;
+  totals: WithOrderCosts & { growth: number | null };
+  previous_totals: Numbers;
+  score: {
+    value: number | null;
+    parts_used: number;
+    breakdown: Record<keyof ScoreWeights, number | null>;
+    rank: number | null;
+    out_of: number;
+  };
+  stock_date: string | null;
+  stock_units: number | null;
+  days_of_cover: number | null;
+  by_month: (Numbers & { month: string })[];
+  by_marketplace: (WithOrderCosts & { marketplace_id: string; marketplace_name: string })[];
+  variants: (WithOrderCosts & {
+    sku: string;
+    size: string;
+    colour: string;
+    mrp: number;
+    unit_cost: number | null;
+    stock_units: number | null;
+    days_of_cover: number | null;
+  })[];
+};
+
+export function productPath(
+  organizationId: string,
+  styleCode: string,
+  period: QuickPeriod,
+  marketplace: string,
+): string {
+  return `/api/v1/analytics/products/${encodeURIComponent(styleCode)}?${query(organizationId, period, marketplace)}`;
+}

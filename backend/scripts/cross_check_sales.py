@@ -20,7 +20,8 @@ import pandas as pd
 from sqlalchemy import text
 
 from app.analytics.products import (
-    DEFAULT_WEIGHTS, MIN_DELIVERED_FOR_RETURNS, MIN_UNITS_FOR_MARGIN, SLOW_COVER_DAYS, category_report, product_report)
+    DEFAULT_WEIGHTS, MIN_DELIVERED_FOR_RETURNS, MIN_UNITS_FOR_MARGIN, SLOW_COVER_DAYS, category_report, product_detail,
+    product_report)
 from app.analytics.sales import RETURN_WINDOW_DAYS, TOP_PRODUCTS, Filters, months_between, sales_report
 from scripts.admin_database import APP_ROLE, get_admin_engine
 
@@ -446,6 +447,71 @@ def check_products(connection, organization_id, data: dict, name: str, start: da
     report(f"{name}: categories and their monthly trend", problems)
 
 
+def check_product_detail(connection, organization_id, data: dict, name: str, start: date, end: date,
+                         style_code: str, marketplace: str | None = None) -> None:
+    """One product page: totals, order costs, months, marketplaces, sizes and colours, stock and score."""
+    global compared
+    filters = Filters(organization_id, start, end, marketplace, style_code)
+    sql = product_detail(connection, filters, DEFAULT_WEIGHTS)
+    df = data["items"]
+    df = df[df["style_code"] == style_code]
+    if marketplace:
+        df = df[df["marketplace_id"] == marketplace]
+    now = df[(df["order_day"] >= start) & (df["order_day"] <= end)]
+    if sql is None or now.empty:
+        raise SystemExit(f"{name}: no such product or no sales for it. Check the CSV files.")
+
+    def with_costs(rows: pd.DataFrame) -> dict:
+        numbers = summarise(rows, None)
+        numbers["order_costs"] = rows["item_expense"].sum()
+        numbers["after_order_costs"] = numbers["gross_profit"] - numbers["order_costs"]
+        return numbers
+
+    def costs_differ(expected: dict, actual: dict | None) -> list[str]:
+        global compared
+        wrong = differences(expected, actual)
+        if actual is not None:
+            for key in ("order_costs", "after_order_costs"):
+                compared += 1
+                if abs(expected[key] - actual[key]) > 0.011:
+                    wrong.append(f"{key}: Pandas {expected[key]:.2f}, SQL {actual[key]}")
+        return wrong
+
+    problems = [f"total {p}" for p in costs_differ(with_costs(now), sql["totals"])]
+
+    sql_months = {row["month"]: row for row in sql["by_month"]}
+    for month in months_between(start, end):
+        label = month.strftime("%Y-%m")
+        rows = now[pd.to_datetime(now["order_day"]).dt.strftime("%Y-%m") == label]
+        problems += [f"{label} {p}" for p in differences(summarise(rows, None), sql_months.get(label))]
+
+    sql_markets = {row["marketplace_id"]: row for row in sql["by_marketplace"]}
+    for key, rows in now.groupby("marketplace_id"):
+        problems += [f"{key} {p}" for p in costs_differ(with_costs(rows), sql_markets.get(key))]
+
+    variants = read("product_variants")[["variant_id", "sku"]]
+    now = now.merge(variants, on="variant_id")
+    sql_variants = {row["sku"]: row for row in sql["variants"]}
+    for key, rows in now.groupby("sku"):
+        problems += [f"{key} {p}" for p in costs_differ(with_costs(rows), sql_variants.get(key))]
+
+    snaps = data["snapshots"].merge(variants, on="variant_id")
+    stock_day = max(d for d in snaps["day"] if d <= end)
+    stock = snaps[snaps["day"] == stock_day].groupby("sku")["on_hand"].sum()
+    for row in sql["variants"]:
+        if row["sku"] in stock.index:
+            compared += 1
+            if int(stock[row["sku"]]) != row["stock_units"]:
+                problems.append(f"{row['sku']} stock: Pandas {int(stock[row['sku']])}, SQL {row['stock_units']}")
+
+    listed = next(p for p in product_report(connection, Filters(organization_id, start, end, marketplace),
+                                            DEFAULT_WEIGHTS)["products"] if p["style_code"] == style_code)
+    compared += 1
+    if listed["score"] != sql["score"]["value"]:
+        problems.append(f"score: products page {listed['score']}, product page {sql['score']['value']}")
+    report(f"{name}: one product ({style_code}), with sizes, colours and stock", problems)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("business", help="Name of the business that holds the demo data")
@@ -494,6 +560,11 @@ def main() -> None:
                        last - timedelta(days=364), last, last, "blinkit")
             check_products(connection, organization_id, data, "Products, last 90 days", last - timedelta(days=89), last)
             check_products(connection, organization_id, data, "Products, last 12 months", last - timedelta(days=364), last)
+            best = data["items"].groupby("style_code")["quantity"].sum().idxmax()
+            check_product_detail(connection, organization_id, data, "Product page, last 90 days",
+                                 last - timedelta(days=89), last, best)
+            check_product_detail(connection, organization_id, data, "Product page, last 12 months, Myntra only",
+                                 last - timedelta(days=364), last, best, "myntra")
         finally:
             transaction.rollback()
 

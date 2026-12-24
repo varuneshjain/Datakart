@@ -41,6 +41,7 @@ GROUPS = {
         f"group by style_code, product_name, category order by {NET_SALES} desc, style_code limit :top",
     ),
     "all_products": ("style_code,", "group by style_code"),
+    "variant": ("sku, size, colour,", "group by sku, size, colour order by sku"),
     "month_category": (
         "date_trunc('month', order_day)::date as month, category,",
         "group by 1, category order by 1, category",
@@ -83,6 +84,9 @@ base as (
         p.style_code,
         p.name as product_name,
         i.variant_id,
+        v.sku,
+        v.size,
+        v.colour,
         i.quantity,
         i.unit_selling_price,
         i.gst_rate_percent,
@@ -101,6 +105,7 @@ base as (
     where o.organization_id = :org
       and o.ordered_at >= :starts and o.ordered_at < :ends
       and (cast(:marketplace as text) is null or o.marketplace_id = :marketplace)
+      and (cast(:style_code as text) is null or p.style_code = :style_code)
 ),
 items as (
     select
@@ -190,6 +195,7 @@ class Filters:
     start: date
     end: date  # included
     marketplace: str | None = None
+    style_code: str | None = None  # one product only
 
     def params(self) -> dict:
         return {
@@ -199,6 +205,7 @@ class Filters:
             "start_day": self.start,
             "end_day": self.end,
             "marketplace": self.marketplace,
+            "style_code": self.style_code,
             "top": TOP_PRODUCTS,
         }
 
@@ -209,7 +216,7 @@ class Filters:
     def previous(self) -> "Filters":
         """The period of the same length just before this one."""
         return Filters(self.organization_id, self.start - timedelta(days=self.days),
-                       self.start - timedelta(days=1), self.marketplace)
+                       self.start - timedelta(days=1), self.marketplace, self.style_code)
 
 
 def money(value) -> float:

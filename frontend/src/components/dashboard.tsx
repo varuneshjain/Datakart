@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { AppHeader, useSignOut } from "@/components/app-header";
 import { SalesOverview } from "@/components/overview/sales-overview";
 import { CategoryAnalytics } from "@/components/products/category-analytics";
+import { ProductDetail } from "@/components/products/product-detail";
 import { ProductIntelligence } from "@/components/products/product-intelligence";
 import { SalesAnalytics } from "@/components/sales/sales-analytics";
 import { Alert, Button, TextField } from "@/components/ui";
@@ -86,6 +87,7 @@ const PAGES = {
   sales: SalesAnalytics,
   products: ProductIntelligence,
   categories: CategoryAnalytics,
+  product: ProductDetail,
 };
 
 function Welcome({

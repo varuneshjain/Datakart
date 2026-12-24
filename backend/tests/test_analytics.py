@@ -154,3 +154,24 @@ def test_products_need_a_score_weight(signed_in) -> None:
 
     assert response.status_code == 400
     assert response.json()["message"] == "Give at least one score weight above 0."
+
+
+def test_product_page_needs_sign_in() -> None:
+    response = TestClient(app).get("/api/v1/analytics/products/MM-JKT-004", params={"organization_id": str(ORG)})
+
+    assert response.status_code == 401
+
+
+def test_product_page_rejects_a_strange_style_code(signed_in) -> None:
+    response = signed_in.get("/api/v1/analytics/products/x'%3B drop", params={"organization_id": str(ORG)})
+
+    assert response.status_code == 422
+
+
+def test_product_page_needs_one_weight(signed_in) -> None:
+    zero = {f"weight_{name}": 0 for name in ("net_sales", "gross_margin", "growth", "return_rate")}
+
+    response = signed_in.get("/api/v1/analytics/products/MM-JKT-004", params={"organization_id": str(ORG), **zero})
+
+    assert response.status_code == 400
+    assert response.json()["message"] == "Give at least one score weight above 0."

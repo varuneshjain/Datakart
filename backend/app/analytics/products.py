@@ -5,9 +5,11 @@ Every product of the business is listed, also those with no sales, so the
 product totals always add up to the overview totals.
 """
 
+from dataclasses import replace
+
 from sqlalchemy import text
 
-from app.analytics.sales import EMPTY, Filters, grouped_rows, months_between, summary
+from app.analytics.sales import EMPTY, Filters, grouped_rows, money, months_between, share, summary
 
 # Default weights of the product score, in percent. People can change them.
 DEFAULT_WEIGHTS = {"net_sales": 40, "gross_margin": 30, "growth": 15, "return_rate": 15}
@@ -85,6 +87,9 @@ def scores(products: list[dict], weights: dict[str, int]) -> None:
         code = product["style_code"]
         used = {name: weight for name, weight in weights.items() if weight > 0 and code in parts[name]}
         total = sum(used.values())
+        # Each part's percentile, or None where the product has no value for it.
+        product["score_breakdown"] = {name: (round(parts[name][code], 1) if code in parts[name] else None)
+                                      for name in weights}
         if product["total_orders"] == 0 or total == 0:
             product["score"], product["score_parts"] = None, 0
             continue
@@ -170,3 +175,101 @@ def category_report(session, filters: Filters) -> dict:
              for month in months_between(filters.start, filters.end)]
     return {"categories": categories, "trend": trend}
 
+
+
+PRODUCT = """
+select p.style_code, p.name as product_name, c.name as category, p.data_source
+from app.products p
+join app.categories c on c.organization_id = p.organization_id and c.id = p.category_id
+where p.organization_id = :org and p.style_code = :style_code
+"""
+
+# Each variant with its MRP, the cost in force on the period's last day, and its
+# stock on the last snapshot day on or before the period's end.
+VARIANTS = """
+with day as (
+    select max(snapshot_date) as d from app.inventory_snapshots
+    where organization_id = :org and snapshot_date <= :end_day
+)
+select v.sku, v.size, v.colour, v.mrp,
+       (select k.unit_cost from app.variant_costs k
+         where k.organization_id = v.organization_id and k.variant_id = v.id and k.effective_from <= :end_day
+         order by k.effective_from desc limit 1) as unit_cost,
+       (select sum(s.on_hand) from app.inventory_snapshots s
+         where s.organization_id = v.organization_id and s.variant_id = v.id
+           and s.snapshot_date = (select d from day)) as stock_units,
+       (select d from day) as stock_date
+from app.product_variants v
+join app.products p on p.organization_id = v.organization_id and p.id = v.product_id
+where v.organization_id = :org and p.style_code = :style_code
+order by v.sku
+"""
+
+
+def with_order_costs(row) -> dict:
+    """The numbers plus costs tied to this product's own order items (commission, shipping,
+    fees, return shipping, damaged returns) and what is left after them. Advertising and
+    other costs not tied to an order are left out, as they cannot be split by product."""
+    numbers = summary(row, None)
+    costs = money(row["item_expenses"])
+    left = round(numbers["gross_profit"] - costs, 2)
+    return {**numbers, "order_costs": costs, "after_order_costs": left,
+            "after_order_costs_margin": share(left, numbers["net_sales"])}
+
+
+def product_detail(session, filters: Filters, weights: dict[str, int]) -> dict | None:
+    """One product: its numbers, trend, marketplaces, variants and score. None if it does not exist."""
+    params = {**filters.params(), "style_code": filters.style_code}
+    info = session.execute(text(PRODUCT), params).mappings().first()
+    if info is None:
+        return None
+    one = filters if filters.style_code else replace(filters, style_code=info["style_code"])
+
+    totals = with_order_costs((grouped_rows(session, one, "total") or [EMPTY])[0])
+    before = summary((grouped_rows(session, one.previous(), "total") or [EMPTY])[0], None)
+    totals["growth"] = growth(totals["net_sales"], before["net_sales"])
+
+    found = {row["month"]: row for row in grouped_rows(session, one, "month")}
+    by_month = [{"month": month.strftime("%Y-%m"), **summary(found.get(month, EMPTY), None)}
+                for month in months_between(one.start, one.end)]
+    by_marketplace = [{"marketplace_id": row["marketplace_id"], "marketplace_name": row["marketplace_name"],
+                       **with_order_costs(row)} for row in grouped_rows(session, one, "marketplace")]
+
+    sold = {row["sku"]: with_order_costs(row) for row in grouped_rows(session, one, "variant")}
+    variants, stock_date = [], None
+    for row in session.execute(text(VARIANTS), params).mappings():
+        numbers = sold.get(row["sku"]) or with_order_costs(EMPTY)
+        stock_date = row["stock_date"]
+        units = int(row["stock_units"]) if row["stock_units"] is not None else None
+        daily = numbers["units_sold"] / one.days
+        variants.append({
+            "sku": row["sku"], "size": row["size"], "colour": row["colour"],
+            "mrp": float(row["mrp"]),
+            "unit_cost": float(row["unit_cost"]) if row["unit_cost"] is not None else None,
+            **numbers,
+            "stock_units": units,
+            "days_of_cover": round(units / daily) if units is not None and daily > 0 else None,
+        })
+
+    # The score compares this product with every other product of the business.
+    everyone = product_report(session, replace(one, style_code=None), weights)["products"]
+    me = next(p for p in everyone if p["style_code"] == info["style_code"])
+    scored = sorted((p for p in everyone if p["score"] is not None), key=lambda p: (-p["score"], p["style_code"]))
+    rank = next((i + 1 for i, p in enumerate(scored) if p["style_code"] == info["style_code"]), None)
+
+    stock_known = [v["stock_units"] for v in variants if v["stock_units"] is not None]
+    return {
+        "product": {"style_code": info["style_code"], "product_name": info["product_name"],
+                    "category": info["category"]},
+        "weights": weights,
+        "totals": totals,
+        "previous_totals": before,
+        "score": {"value": me["score"], "parts_used": me["score_parts"], "breakdown": me["score_breakdown"],
+                  "rank": rank, "out_of": len(scored)},
+        "stock_date": stock_date.isoformat() if stock_date else None,
+        "stock_units": sum(stock_known) if stock_known else None,
+        "days_of_cover": me["days_of_cover"],
+        "by_month": by_month,
+        "by_marketplace": by_marketplace,
+        "variants": variants,
+    }

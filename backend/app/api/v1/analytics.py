@@ -1,12 +1,13 @@
 from collections.abc import Callable
+from dataclasses import replace
 from datetime import date, datetime, timedelta
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, HTTPException, Path, Query
 from sqlalchemy import text
 
-from app.analytics.products import DEFAULT_WEIGHTS, category_report, product_report
+from app.analytics.products import DEFAULT_WEIGHTS, category_report, product_detail, product_report
 from app.analytics.sales import IST, RETURN_WINDOW_DAYS, Filters, data_range, sales_report
 from app.core.auth import CurrentUser
 from app.core.database import user_session
@@ -113,6 +114,35 @@ def products(
         raise HTTPException(status_code=400, detail="Give at least one score weight above 0.")
     return run_report(user, organization_id, start, end, marketplace, period,
                       lambda session, filters, as_of: product_report(session, filters, weights))
+
+
+@router.get("/analytics/products/{style_code}")
+def product(
+    user: CurrentUser,
+    organization_id: UUID,
+    style_code: Annotated[str, Path(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$")],
+    start: date | None = None,
+    end: date | None = None,
+    marketplace: Marketplace = None,
+    period: QuickPeriod = None,
+    weight_net_sales: Weight = DEFAULT_WEIGHTS["net_sales"],
+    weight_gross_margin: Weight = DEFAULT_WEIGHTS["gross_margin"],
+    weight_growth: Weight = DEFAULT_WEIGHTS["growth"],
+    weight_return_rate: Weight = DEFAULT_WEIGHTS["return_rate"],
+) -> dict:
+    """One product: its numbers against the period before, trend, marketplaces, sizes and colours, and score."""
+    weights = {"net_sales": weight_net_sales, "gross_margin": weight_gross_margin,
+               "growth": weight_growth, "return_rate": weight_return_rate}
+    if sum(weights.values()) == 0:
+        raise HTTPException(status_code=400, detail="Give at least one score weight above 0.")
+
+    def build(session, filters, as_of):
+        report = product_detail(session, replace(filters, style_code=style_code), weights)
+        if report is None:
+            raise HTTPException(status_code=404, detail="Product not found.")
+        return report
+
+    return run_report(user, organization_id, start, end, marketplace, period, build)
 
 
 @router.get("/analytics/categories")

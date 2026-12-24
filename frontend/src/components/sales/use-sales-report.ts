@@ -37,6 +37,18 @@ export function useSalesFilters() {
   return { period, marketplace, change };
 }
 
+/** "?period=12m&marketplace=myntra" for links that keep the current filters, or "". */
+export function useFilterQuery(): string {
+  const params = useSearchParams();
+  const query = new URLSearchParams();
+  for (const key of ["period", "marketplace"]) {
+    const value = params.get(key);
+    if (value) query.set(key, value);
+  }
+  const text = query.toString();
+  return text ? `?${text}` : "";
+}
+
 type Result<T> = { key: string } & ({ report: T } | { error: string });
 
 /**

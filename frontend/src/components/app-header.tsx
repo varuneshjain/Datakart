@@ -20,18 +20,22 @@ function NavLinks({ query = "" }: { query?: string }) {
   const path = usePathname();
   return (
     <>
-      {LINKS.map((link) => (
-        <Link
-          key={link.href}
-          href={link.keepsFilters && query ? `${link.href}?${query}` : link.href}
-          aria-current={path === link.href ? "page" : undefined}
-          className={`rounded-full px-3.5 py-2.5 text-sm sm:px-4 ${
-            path === link.href ? "bg-navy font-semibold text-white" : "bg-white hover:bg-accent-soft"
-          }`}
-        >
-          {link.label}
-        </Link>
-      ))}
+      {LINKS.map((link) => {
+        // A product's own page belongs under Products.
+        const here = path === link.href || (link.href === "/dashboard/products" && path.startsWith(`${link.href}/`));
+        return (
+          <Link
+            key={link.href}
+            href={link.keepsFilters && query ? `${link.href}?${query}` : link.href}
+            aria-current={path === link.href ? "page" : undefined}
+            className={`rounded-full px-3.5 py-2.5 text-sm sm:px-4 ${
+              here ? "bg-navy font-semibold text-white" : "bg-white hover:bg-accent-soft"
+            }`}
+          >
+            {link.label}
+          </Link>
+        );
+      })}
     </>
   );
 }
