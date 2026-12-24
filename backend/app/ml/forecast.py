@@ -333,6 +333,6 @@ def cached(key: tuple, compute):
     return value
 
 
-def data_key(demand: pd.DataFrame) -> int:
-    """Changes whenever any day's demand changes, so an import never shows a stale forecast."""
-    return int(pd.util.hash_pandas_object(demand.sort_values(["day", "category"]), index=False).sum())
+def data_key(frame: pd.DataFrame) -> int:
+    """Changes whenever any row changes, whatever the row order, so an import never shows a stale forecast."""
+    return int(pd.util.hash_pandas_object(frame.sort_values(list(frame.columns)), index=False).sum())

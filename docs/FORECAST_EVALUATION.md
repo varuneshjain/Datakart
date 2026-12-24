@@ -66,6 +66,40 @@ Made on 24/12/2026 by `scripts/forecast_report.py`. **SYNTHETIC DEMO DATA**: the
 | T-Shirts | 28-day average | 69.7% | 21.9% | 90.4% | ₹22,676 | ₹15,198 – ₹28,032 |
 | Track Pants | Exponential smoothing | 72.4% | 24.3% | 84.2% | ₹41,497 | ₹30,389 – ₹60,938 |
 
+## Products (weekly units)
+
+- Weeks are 7-day blocks ending 30/11/2026. Forecast: the next 4 weeks.
+- A product is forecast if it sold at least 1 unit a week on average over the last 26 weeks (stockout weeks not counted) and has 26 weeks of history: **50 products**. **50 products** are labelled "insufficient data" and show their average rate only.
+- Stockout week: the product's sizes and colours were in stock on fewer than 50% of the days. Not scored; in a model's history it is replaced by the average of the 8 weeks before it.
+- Baselines: 8-week average and last week. Candidates: exponential smoothing with a damped trend, TSB, and one gradient-boosting model trained across all products. One model is chosen for all products, by errors pooled across products.
+
+### Every model, 12 backtests (4 weeks each), pooled across products
+
+| Model | Kind | WAPE (weekly) | MASE | 4-week total off by | 80% range held the actual |
+|---|---|---|---|---|---|
+| 8-week average | baseline | 60.1% | 1.34 | 59.3% | 89.2% |
+| Last week | baseline | 75.1% | 1.70 | 96.0% | 81.8% |
+| Exponential smoothing | candidate | 60.4% | 1.35 | 58.1% | 81.1% |
+| TSB (weeks with no sales) **(used)** | candidate | 58.7% | 1.31 | 51.8% | 83.4% |
+| Gradient boosting across products | candidate | 66.6% | 1.49 | 78.6% | 76.3% |
+
+TSB (weeks with no sales) beat the best simple method (8-week average) in the backtests, pooled across products. MASE here compares with the average change from one week to the next.
+
+### Top 10 products by forecast (TSB (weeks with no sales))
+
+| Product | Category | Average a week (last 26) | Next 4 weeks | 80% range |
+|---|---|---|---|---|
+| MM-SHT-005 Heritage Khadi Shirt | Shirts | 9.5 | 40 | 22 – 88 |
+| MM-KRT-004 Urban Khadi Kurta | Kurtas | 6.4 | 27 | 13 – 68 |
+| MM-HOD-004 Slim Fit Modal Hoodie | Hoodies | 4.7 | 27 | 10 – 73 |
+| MM-ETH-003 Slim Fit Rayon Ethnic Sets | Ethnic Sets | 4.3 | 20 | 11 – 45 |
+| MM-JNS-002 Classic Denim Jeans | Jeans | 4.6 | 18 | 10 – 41 |
+| MM-KRT-006 Premium Modal Kurta | Kurtas | 4.2 | 18 | 9 – 43 |
+| MM-KID-002 Everyday Rayon Kids Sets | Kids Sets | 3.5 | 17 | 6 – 46 |
+| MM-JNS-010 Urban Khadi Jeans | Jeans | 3.7 | 15 | 9 – 34 |
+| MM-JKT-004 Everyday Rayon Jacket | Jackets | 2.6 | 14 | 4 – 42 |
+| MM-KID-005 Classic Cotton Kids Sets | Kids Sets | 3.0 | 13 | 6 – 33 |
+
 ## Reading these numbers
 
 - One category sells only a few units a day, so daily errors are large even for a good model. The 30-day total is the more useful number for planning stock.

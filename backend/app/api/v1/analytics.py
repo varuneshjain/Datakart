@@ -13,7 +13,7 @@ from app.analytics.products import DEFAULT_WEIGHTS, category_report, product_det
 from app.analytics.sales import IST, RETURN_WINDOW_DAYS, Filters, data_range, sales_report
 from app.core.auth import CurrentUser
 from app.core.database import user_session
-from app.ml import forecast
+from app.ml import forecast, product_forecast
 from app.ml.churn import cached, train_and_score
 from app.ml.snapshots import build as build_snapshots
 from app.ml.snapshots import load_activity
@@ -271,3 +271,27 @@ def demand_forecast(
     return run_report(user, organization_id, None, None, marketplace, None,
                       lambda session, filters, as_of: forecast_report(session, organization_id,
                                                                       marketplace, measure))
+
+
+def product_forecast_report(session, organization_id: UUID) -> dict:
+    """Backtest the product models on this business's weekly demand and forecast the next 4 weeks."""
+    found = data_range(session, organization_id)
+    data = product_forecast.load(session, organization_id)
+    if not found or data["units"].empty:
+        return {"forecast": None}
+    first_day, last_day = found
+    key = ("products", str(organization_id), first_day, last_day,
+           forecast.data_key(data["units"]), forecast.data_key(data["stock"]), forecast.data_key(data["products"]))
+    result = forecast.cached(key, lambda: product_forecast.product_forecast(data, first_day, last_day))
+    return {"forecast": result}
+
+
+@router.get("/forecasts/products")
+def products_forecast(user: CurrentUser, organization_id: UUID) -> dict:
+    """Weekly demand forecast for the next 4 weeks for each product (style) that sells enough.
+
+    Products below 1 unit a week on average over the last 26 weeks, or with less than 26 weeks of
+    history, are labelled "insufficient data". Stockout weeks are not used as zero demand.
+    """
+    return run_report(user, organization_id, None, None, None, None,
+                      lambda session, filters, as_of: product_forecast_report(session, organization_id))

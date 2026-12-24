@@ -113,7 +113,7 @@ It recalculates every dashboard number with Pandas, checks the worked example fr
 
 Before training the churn model, run `.\.venv\Scripts\python.exe -m scripts.check_snapshots "Business name"` in `backend`. It builds the monthly customer snapshots and checks that no future data leaks into them. Then `.\.venv\Scripts\python.exe -m scripts.churn_report "Business name" --save` trains the model and writes `docs/CHURN_EVALUATION.md`.
 
-To test the demand forecast models, run `.\.venv\Scripts\python.exe -m scripts.forecast_report "Business name" --save` in `backend`. It runs the rolling backtests and writes `docs/FORECAST_EVALUATION.md`.
+To test the demand forecast models, run `.\.venv\Scripts\python.exe -m scripts.forecast_report "Business name" --save` in `backend`. It runs the rolling backtests for the whole business, each category and each product, and writes `docs/FORECAST_EVALUATION.md`.
 
 ## Change the database
 

@@ -15,6 +15,7 @@ from sqlalchemy import text
 
 from app.analytics.sales import data_range
 from app.ml import forecast as f
+from app.ml import product_forecast as pf
 from scripts.admin_database import APP_ROLE, get_admin_engine
 
 REPORT = Path(__file__).resolve().parents[2] / "docs" / "FORECAST_EVALUATION.md"
@@ -70,6 +71,57 @@ def section(result: dict, measure: str) -> list[str]:
     return lines
 
 
+def product_section(out: dict) -> list[str]:
+    model, counts, rules = out["model"], out["counts"], out["rules"]
+    names = {m.key: m.name for m in pf.MODELS}
+    lines = [
+        "## Products (weekly units)",
+        "",
+        f"- Weeks are 7-day blocks ending {date.fromisoformat(out['last_week_end']):%d/%m/%Y}. Forecast: the next "
+        f"{out['weeks_ahead']} weeks.",
+        f"- A product is forecast if it sold at least {rules['min_units_per_week']:g} unit a week on average over the "
+        f"last {rules['min_history_weeks']} weeks (stockout weeks not counted) and has {rules['min_history_weeks']} "
+        f"weeks of history: **{counts['forecast'] + counts['untested']} products**. "
+        f"**{counts['insufficient_data']} products** are labelled \"insufficient data\" and show their average rate only.",
+        ("- Stockout week: the product's sizes and colours were in stock on fewer than "
+         f"{rules['in_stock_share']:.0%} of the days. Not scored; in a model's history it is replaced by the average of "
+         "the 8 weeks before it." if out["stock_history_available"] else
+         "- No daily stock history, so stockout weeks cannot be found and zero-sale weeks count as zero demand."),
+        "- Baselines: 8-week average and last week. Candidates: exponential smoothing with a damped trend, TSB, and "
+        "one gradient-boosting model trained across all products. One model is chosen for all products, by errors "
+        "pooled across products.",
+        "",
+    ]
+    if model["tested"]:
+        lines += [
+            f"### Every model, {model['folds']} backtests (4 weeks each), pooled across products",
+            "",
+            "| Model | Kind | WAPE (weekly) | MASE | 4-week total off by | 80% range held the actual |",
+            "|---|---|---|---|---|---|",
+            *[f"| {m['name']}{' **(used)**' if m['key'] == model['chosen_model'] else ''} | {m['kind']} | "
+              f"{pct(m['wape'])} | {mase(m['mase'])} | {pct(m['total_error'])} | {pct(m['coverage'])} |"
+              for m in model["models"]],
+            "",
+            f"{model['why']} MASE here compares with the average change from one week to the next.",
+            "",
+        ]
+    else:
+        lines += [model["why"], ""]
+    top = [p for p in out["products"] if p["next_4_weeks"]][:10]
+    lines += [
+        f"### Top {len(top)} products by forecast ({names[model['chosen_model']]})",
+        "",
+        "| Product | Category | Average a week (last 26) | Next 4 weeks | 80% range |",
+        "|---|---|---|---|---|",
+        *[f"| {p['style_code']} {p['product_name']} | {p['category']} | {p['average_per_week']:.1f} | "
+          f"{p['next_4_weeks']['forecast']:.0f} | "
+          + ("untested" if p["next_4_weeks"]["low"] is None else
+             f"{p['next_4_weeks']['low']:.0f} – {p['next_4_weeks']['high']:.0f}") + " |" for p in top],
+        "",
+    ]
+    return lines
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("business", help="Name of the business")
@@ -94,6 +146,7 @@ def main() -> None:
             connection.execute(text("select set_config('app.user_id', :id, true)"), {"id": str(owner)})
             span = data_range(connection, org)
             demand = f.load_demand(connection, org)
+            product_data = pf.load(connection, org)
         finally:
             transaction.rollback()
 
@@ -101,6 +154,7 @@ def main() -> None:
         raise SystemExit("This business has no customer orders yet.")
     first_day, last_day = span
     results = {measure: f.demand_forecast(demand, first_day, last_day, measure) for measure in f.MEASURES}
+    products = pf.product_forecast(product_data, first_day, last_day)
 
     lines = [
         "# Demand forecast evaluation",
@@ -130,6 +184,7 @@ def main() -> None:
         "",
         *section(results["units"], "units"),
         *section(results["value"], "value"),
+        *product_section(products),
         "## Reading these numbers",
         "",
         "- One category sells only a few units a day, so daily errors are large even for a good model. The 30-day total "

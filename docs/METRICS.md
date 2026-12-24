@@ -199,12 +199,12 @@ The features must be the same. `scripts/check_snapshots.py` runs this on the rea
   Cancelled items are left out. Blinkit and Zepto purchase orders are left out because they are bulk and
   irregular. Returns do not reduce demand: the customer still wanted the item.
 - **Series:** the whole business and each category, daily, for the next 30 days. Days with no orders count as 0.
-  Product forecasts come in the next step. Stockout days are not removed at this level, because one variant out
-  of stock does not stop a whole category selling; they will be removed for products.
+  Stockout days are not removed at this level, because one variant out of stock does not stop a whole category
+  selling; they are handled for products (below).
 - **Models:** baselines are the 28-day average and the same day last week. Candidates are exponential smoothing
   with a damped trend (fitted on the last year; a weekly pattern is added only if a Kruskal-Wallis test over the
   last 16 weeks finds one at p < 0.01) and TSB, which smooths the chance of a sale and its size separately.
-  The plan's cross-product gradient-boosting model needs many series, so it is left for products.
+  The plan's cross-product gradient-boosting model needs many series, so it is used for products only.
 - **Rolling backtests:** up to 12 start days, 14 days apart, the latest 30 days before the last day with data.
   Each model sees only the days before each start day, and needs at least 180 of them. With fewer than 6
   backtests, no model is tested and the page shows the 28-day average, labelled "untested".
@@ -221,6 +221,29 @@ The features must be the same. `scripts/check_snapshots.py` runs this on the rea
   range built only from earlier backtests.
 - **Not claimed:** 18 months is less than two yearly cycles, so no yearly season is learnt.
 - **Report:** `scripts/forecast_report.py "Business name" --save` writes [FORECAST_EVALUATION.md](FORECAST_EVALUATION.md).
+
+### Products (weekly)
+
+- **Weeks:** 7-day blocks ending on the last day with data, so the latest week is complete. A product's history
+  starts at its first sale. Forecast: the next 4 weeks, in units.
+- **Who gets a forecast:** at least 26 weeks of history and an average of at least 1 unit a week over the last
+  26 weeks, counting only weeks that were not stockouts. Others are labelled "insufficient data" and show that
+  average only.
+- **Stockout week:** the product's sizes and colours had stock at the end of the day on fewer than 50% of the
+  variant-days (from daily stock snapshots). Its sales say little about demand, so it is not scored in backtests,
+  and in a model's history it is replaced by the average of the 8 weeks before it. Without stock snapshots,
+  no week is a stockout week, and the page says so.
+- **Models:** baselines are the 8-week average and last week. Candidates are exponential smoothing with a damped
+  trend, TSB, and one gradient-boosting model (scikit-learn's HistGradientBoosting, used instead of XGBoost to
+  avoid another dependency) trained across all products on inputs divided by each product's recent level: the last
+  4 weeks, the 26-week average, the share of the last 8 weeks with a sale, history length and weeks ahead.
+- **Backtests:** up to 12 start weeks, 2 weeks apart; at each, products that qualified then are forecast from
+  earlier weeks only (the boosted model is retrained on earlier weeks only). Errors are pooled across products,
+  and **one model is chosen for all products** with the same rule as above (WAPE 1 point lower and MASE lower).
+  MASE uses the average change from one week to the next.
+- **80% range:** the 10th and 90th percentiles of the chosen model's pooled errors for each week ahead, divided by
+  each product's level before the start and multiplied by the product's level now; the 4-week range uses pooled
+  4-week total errors.
 
 ## Periods
 
