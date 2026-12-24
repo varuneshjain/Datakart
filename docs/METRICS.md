@@ -1,4 +1,4 @@
-# How MarketMind AI calculates its numbers
+# How DataKart calculates its numbers
 
 These follow section 6 of [IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md).
 The SQL is in `backend/app/analytics/sales.py`.
@@ -244,6 +244,28 @@ The features must be the same. `scripts/check_snapshots.py` runs this on the rea
 - **80% range:** the 10th and 90th percentiles of the chosen model's pooled errors for each week ahead, divided by
   each product's level before the start and multiplied by the product's level now; the 4-week range uses pooled
   4-week total errors.
+
+## Stock and reorder
+
+- **Per product (style):** units on hand across all sizes, colours and locations, from the last stock import.
+  Stock value uses each variant's latest unit cost.
+- **Expected demand d:** the product forecast's next 4 weeks ÷ 28. For products without a forecast (insufficient
+  data), the average a week over in-stock weeks of the last 26 ÷ 7.
+- **σd:** standard deviation of daily units over the last 182 days, leaving out days when fewer than half of the
+  product's sizes and colours had stock.
+- **Lead time:** not in the data, so it is a setting: 14 ± 4 days by default (L and σL). Service level 95% by
+  default (z = 1.645). These settings can be changed on the page but are not saved yet.
+- **Safety stock** = z × √(L × σd² + d² × σL²), rounded up. **Reorder point** = d × L + safety stock, rounded up.
+- **Slow sellers** (no forecast): the formula is unreliable, so the reorder point is a minimum stock level of
+  2 × d × L, rounded up, at least 1 (0 if nothing sold).
+- **Alerts, in order:** out of stock (0 units, d > 0); reorder now (units ≤ reorder point); overstock (more than
+  ⌈d × 90⌉ units, so at least one whole unit beyond 90 days of demand; any stock at all when nothing sells; 90 is
+  a setting). A product whose stock lasts less than the lead time is also marked "may run out before new stock
+  arrives".
+- **Suggested order** = reorder point + 28 × d − on hand, rounded up. **Extra units** = on hand − ⌈d × 90⌉, valued at
+  the average unit cost of the product's stock.
+- **A size or colour sold out:** products that still sell and have stock overall, but at least one active variant
+  with 0 units. The product total hides these, so they are counted separately.
 
 ## Periods
 

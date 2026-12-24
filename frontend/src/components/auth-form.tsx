@@ -23,7 +23,7 @@ const text = {
     title: "Sign in",
     button: "Sign in",
     busy: "Signing in…",
-    switchText: "New to MarketMind AI?",
+    switchText: "New to DataKart?",
     switchLink: "Create an account",
     switchHref: "/sign-up",
   },

@@ -40,7 +40,7 @@ class Settings(BaseSettings):
         hide_input_in_errors=True,
     )
 
-    app_name: str = "MarketMind AI API"
+    app_name: str = "DataKart API"
     environment: Literal["development", "test", "production"]
     database_url: DatabaseUrl
     supabase_url: SupabaseUrl

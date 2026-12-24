@@ -13,7 +13,7 @@ from app.analytics.products import DEFAULT_WEIGHTS, category_report, product_det
 from app.analytics.sales import IST, RETURN_WINDOW_DAYS, Filters, data_range, sales_report
 from app.core.auth import CurrentUser
 from app.core.database import user_session
-from app.ml import forecast, product_forecast
+from app.ml import forecast, inventory, product_forecast
 from app.ml.churn import cached, train_and_score
 from app.ml.snapshots import build as build_snapshots
 from app.ml.snapshots import load_activity
@@ -273,10 +273,10 @@ def demand_forecast(
                                                                       marketplace, measure))
 
 
-def product_forecast_report(session, organization_id: UUID) -> dict:
+def product_forecast_report(session, organization_id: UUID, data: dict | None = None) -> dict:
     """Backtest the product models on this business's weekly demand and forecast the next 4 weeks."""
     found = data_range(session, organization_id)
-    data = product_forecast.load(session, organization_id)
+    data = data if data is not None else product_forecast.load(session, organization_id)
     if not found or data["units"].empty:
         return {"forecast": None}
     first_day, last_day = found
@@ -295,3 +295,31 @@ def products_forecast(user: CurrentUser, organization_id: UUID) -> dict:
     """
     return run_report(user, organization_id, None, None, None, None,
                       lambda session, filters, as_of: product_forecast_report(session, organization_id))
+
+
+@router.get("/inventory")
+def inventory_plan(
+    user: CurrentUser,
+    organization_id: UUID,
+    lead_time_days: Annotated[float, Query(ge=1, le=180)] = 14,
+    lead_time_sd_days: Annotated[float, Query(ge=0, le=60)] = 4,
+    service_level: Annotated[float, Query(ge=80, le=99.9)] = 95,
+    overstock_days: Annotated[int, Query(ge=30, le=365)] = 90,
+) -> dict:
+    """Stock, reorder point, safety stock and an alert for each product.
+
+    Lead time is not in the data yet, so it is given here (default 14 ± 4 days). Expected demand
+    comes from the product forecast; slow sellers get a simple minimum stock level instead.
+    """
+    settings = inventory.Settings(lead_time_days, lead_time_sd_days, service_level, overstock_days)
+
+    def build(session, filters, as_of):
+        found = data_range(session, organization_id)
+        data = product_forecast.load(session, organization_id)
+        report = product_forecast_report(session, organization_id, data)["forecast"]
+        if not found or report is None:
+            return {"inventory": None}
+        stock = inventory.load_stock(session, organization_id)
+        return {"inventory": inventory.plan(report, data, stock, found[1], settings)}
+
+    return run_report(user, organization_id, None, None, None, None, build)

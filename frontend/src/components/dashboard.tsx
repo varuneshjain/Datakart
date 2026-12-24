@@ -7,6 +7,7 @@ import { ChurnRisk } from "@/components/customers/churn-risk";
 import { CustomerSegments } from "@/components/customers/customer-segments";
 import { DemandForecast } from "@/components/forecast/demand-forecast";
 import { ProductForecast } from "@/components/forecast/product-forecast";
+import { StockPlan } from "@/components/forecast/stock-plan";
 import { SalesOverview } from "@/components/overview/sales-overview";
 import { CategoryAnalytics } from "@/components/products/category-analytics";
 import { ProductDetail } from "@/components/products/product-detail";
@@ -82,7 +83,9 @@ export function Dashboard({ view = "overview" }: { view?: View }) {
   );
 }
 
-const CHOSEN_BUSINESS = "marketmind.business";
+const CHOSEN_BUSINESS = "datakart.business";
+// The key used before the rename, read once so the chosen business is not forgotten.
+const OLD_CHOSEN_BUSINESS = "marketmind.business";
 
 type View = keyof typeof PAGES;
 
@@ -96,6 +99,7 @@ const PAGES = {
   churn: ChurnRisk,
   forecast: DemandForecast,
   forecast_products: ProductForecast,
+  stock: StockPlan,
 };
 
 function Welcome({
@@ -109,7 +113,7 @@ function Welcome({
 }) {
   const [chosenId, setChosenId] = useState(() => {
     try {
-      return window.localStorage.getItem(CHOSEN_BUSINESS);
+      return window.localStorage.getItem(CHOSEN_BUSINESS) ?? window.localStorage.getItem(OLD_CHOSEN_BUSINESS);
     } catch {
       return null;
     }

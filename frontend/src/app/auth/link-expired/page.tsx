@@ -3,7 +3,7 @@ import Link from "next/link";
 
 import { AuthShell } from "@/components/auth-shell";
 
-export const metadata: Metadata = { title: "Link expired · MarketMind AI" };
+export const metadata: Metadata = { title: "Link expired · DataKart" };
 
 export default function Page() {
   return (

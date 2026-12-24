@@ -83,7 +83,7 @@ export function Features() {
           </h2>
         </div>
         <p className="min-w-0 flex-[1_1_360px] text-lg leading-relaxed text-muted">
-          Stop copying exports into spreadsheets. MarketMind lines up every marketplace the same
+          Stop copying exports into spreadsheets. DataKart lines up every marketplace the same
           way, so the numbers can be compared.
         </p>
       </div>
@@ -233,15 +233,15 @@ export function Footer({ children }: { children?: ReactNode }) {
     <footer className="border-t border-line bg-white">
       <div className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-4 p-8">
         <span className="flex items-center gap-2.5 font-display font-semibold">
-          <span aria-hidden="true" className="flex size-7 items-center justify-center rounded-lg bg-navy text-[15px] text-white">M</span>
-          MarketMind AI
+          <span aria-hidden="true" className="flex size-7 items-center justify-center rounded-lg bg-navy text-[15px] text-white">D</span>
+          DataKart
         </span>
         <nav aria-label="Footer" className="flex flex-wrap gap-2 text-sm text-muted">
           <a href="#features" className="px-3 py-2.5 hover:text-navy">Features</a>
           <a href="#how" className="px-3 py-2.5 hover:text-navy">How it works</a>
           <Link href="/sign-in" className="px-3 py-2.5 hover:text-navy">Sign in</Link>
         </nav>
-        <span className="text-[13px] text-muted">© 2026 MarketMind AI. Figures shown are synthetic demo data.</span>
+        <span className="text-[13px] text-muted">© 2026 DataKart. Figures shown are synthetic demo data.</span>
       </div>
       {children}
     </footer>

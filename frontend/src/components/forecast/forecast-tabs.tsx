@@ -8,6 +8,7 @@ import { useFilterQuery } from "@/components/sales/use-sales-report";
 const TABS = [
   { href: "/dashboard/forecast", label: "Demand" },
   { href: "/dashboard/forecast/products", label: "Products" },
+  { href: "/dashboard/forecast/stock", label: "Stock and reorder" },
 ];
 
 /** Switches between the two forecast pages, keeping the marketplace choice. */

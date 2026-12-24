@@ -74,9 +74,9 @@ export function Hero() {
       <header className="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-4 px-8 py-6">
         <Link href="/" className="flex items-center gap-3">
           <span aria-hidden="true" className="flex size-10 items-center justify-center rounded-[10px] bg-white font-display text-xl font-bold text-navy">
-            M
+            D
           </span>
-          <span className="font-display text-xl font-semibold">MarketMind AI</span>
+          <span className="font-display text-xl font-semibold">DataKart</span>
         </Link>
         <nav aria-label="Main" className="flex flex-wrap items-center gap-2 text-[15px] font-medium">
           <a href="#features" className="px-3.5 py-2.5 hover:text-accent-soft">Features</a>

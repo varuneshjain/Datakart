@@ -433,3 +433,61 @@ export type ProductForecastReport = ReportBase & {
 export function productForecastPath(organizationId: string): string {
   return `/api/v1/forecasts/products?${new URLSearchParams({ organization_id: organizationId })}`;
 }
+
+export type StockStatus = "out_of_stock" | "reorder" | "overstock" | "ok" | "no_stock_data";
+
+export type StockSettings = {
+  lead_time_days: number;
+  lead_time_sd_days: number;
+  service_level: number;
+  overstock_days: number;
+};
+
+export type StockRow = {
+  style_code: string;
+  product_name: string;
+  category: string | null;
+  forecast_status: ProductForecastRow["status"];
+  method: "formula" | "minimum";
+  on_hand: number;
+  daily_demand: number;
+  daily_demand_sd: number;
+  safety_stock: number | null;
+  reorder_point: number;
+  days_of_cover: number | null;
+  runs_out_before_restock: boolean;
+  status: StockStatus;
+  suggested_order: number | null;
+  excess_units: number | null;
+  excess_value: number | null;
+  stock_value: number;
+  variants: number;
+  variants_out: string[];
+};
+
+export type StockReport = ReportBase & {
+  inventory: {
+    settings: StockSettings & { z: number };
+    stock_updated_at: string | null;
+    demand_from: string;
+    summary: Record<StockStatus, { products: number; stock_value: number }> & {
+      overstock: { excess_value: number };
+      sizes_out: { products: number; variants: number };
+    };
+    products: StockRow[];
+  } | null;
+};
+
+export const DEFAULT_STOCK_SETTINGS: StockSettings = {
+  lead_time_days: 14,
+  lead_time_sd_days: 4,
+  service_level: 95,
+  overstock_days: 90,
+};
+
+/** Reorder points and stock alerts. Stock is shared across marketplaces, so there is no marketplace choice. */
+export function stockPath(organizationId: string, settings: StockSettings): string {
+  const params = new URLSearchParams({ organization_id: organizationId });
+  for (const [key, value] of Object.entries(settings)) params.set(key, String(value));
+  return `/api/v1/inventory?${params}`;
+}

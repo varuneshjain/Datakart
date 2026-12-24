@@ -3,7 +3,7 @@ import { Suspense } from "react";
 
 import { Dashboard } from "@/components/dashboard";
 
-export const metadata: Metadata = { title: "Churn risk · MarketMind AI" };
+export const metadata: Metadata = { title: "Churn risk · DataKart" };
 
 export default function Page() {
   return (

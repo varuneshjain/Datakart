@@ -10,9 +10,9 @@ export function PageHeader({ children }: { children?: ReactNode }) {
             aria-hidden="true"
             className="flex size-10 items-center justify-center rounded-xl bg-navy font-display text-xl font-bold text-white"
           >
-            M
+            D
           </span>
-          <span className="hidden font-display text-xl font-semibold sm:inline">MarketMind AI</span>
+          <span className="hidden font-display text-xl font-semibold sm:inline">DataKart</span>
         </Link>
         <div className="flex flex-wrap items-center gap-2">{children}</div>
       </div>

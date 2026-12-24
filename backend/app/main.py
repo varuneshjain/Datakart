@@ -43,7 +43,7 @@ def health_check() -> HealthResponse:
     """Tell the caller that the backend is running."""
     return HealthResponse(
         status="ok",
-        service="marketmind-api",
+        service="datakart-api",
         version=APP_VERSION,
         environment=settings.environment,
         timestamp=datetime.now(timezone.utc),

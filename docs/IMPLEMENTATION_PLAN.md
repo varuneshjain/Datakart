@@ -1,7 +1,7 @@
-# MarketMind AI: Implementation Plan
+# DataKart: Implementation Plan
 
-Status: **Phases 1 to 6 are complete. Phase 7 is next.**
-Written: 16/12/2026. Last updated: 22/12/2026.
+Status: **Phases 1 to 7 are complete. Phase 8 is next.**
+Written: 16/12/2026. Last updated: 24/12/2026.
 Scope: architecture, folder structure, roadmap, dependencies and acceptance criteria.
 
 Changes on 17/12/2026: development uses hosted Supabase instead of Docker (D4), migrations use a small Python script instead of the Supabase CLI, and sign-in, organizations and the app shell moved from Phase 1 to Phase 2.
@@ -395,7 +395,7 @@ Effort is a rough estimate in working days for one developer using Cursor. It is
 **Phase 7**
 - [x] Baselines, candidates and rolling backtests (whole business, categories and products; [FORECAST_EVALUATION.md](FORECAST_EVALUATION.md))
 - [x] Forecast page with uncertainty ranges (Demand and Products tabs)
-- [ ] Reorder point, safety stock, stockout and overstock alerts
+- [x] Reorder point, safety stock, stockout and overstock alerts
 
 **Phase 8**
 - [ ] Pricing page
