@@ -9,6 +9,7 @@ from fastapi import APIRouter, HTTPException, Path, Query
 from sqlalchemy import text
 
 from app.analytics.customers import segment_report
+from app.analytics.pricing import pricing_report
 from app.analytics.products import DEFAULT_WEIGHTS, category_report, product_detail, product_report
 from app.analytics.sales import IST, RETURN_WINDOW_DAYS, Filters, data_range, sales_report
 from app.core.auth import CurrentUser
@@ -323,3 +324,21 @@ def inventory_plan(
         return {"inventory": inventory.plan(report, data, stock, found[1], settings)}
 
     return run_report(user, organization_id, None, None, None, None, build)
+
+
+@router.get("/analytics/pricing")
+def pricing(
+    user: CurrentUser,
+    organization_id: UUID,
+    start: date | None = None,
+    end: date | None = None,
+    marketplace: Marketplace = None,
+    period: QuickPeriod = None,
+) -> dict:
+    """Break-even price, margin at the current price and discount depth for each product in the period.
+
+    Price sensitivity uses the 52 weeks up to the last day with data, and only where a product sold
+    steadily at three or more price levels.
+    """
+    return run_report(user, organization_id, start, end, marketplace, period,
+                      lambda session, filters, as_of: pricing_report(session, filters, as_of))
