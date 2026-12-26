@@ -434,7 +434,8 @@ export function productForecastPath(organizationId: string): string {
   return `/api/v1/forecasts/products?${new URLSearchParams({ organization_id: organizationId })}`;
 }
 
-export type StockStatus = "out_of_stock" | "reorder" | "overstock" | "ok" | "no_stock_data";
+export type StockStatus =
+  "out_of_stock" | "reorder" | "overstock" | "ok" | "no_stock_data";
 
 export type StockSettings = {
   lead_time_days: number;
@@ -486,8 +487,76 @@ export const DEFAULT_STOCK_SETTINGS: StockSettings = {
 };
 
 /** Reorder points and stock alerts. Stock is shared across marketplaces, so there is no marketplace choice. */
-export function stockPath(organizationId: string, settings: StockSettings): string {
+export function stockPath(
+  organizationId: string,
+  settings: StockSettings,
+): string {
   const params = new URLSearchParams({ organization_id: organizationId });
-  for (const [key, value] of Object.entries(settings)) params.set(key, String(value));
+  for (const [key, value] of Object.entries(settings))
+    params.set(key, String(value));
   return `/api/v1/inventory?${params}`;
+}
+
+export type PricingStatus =
+  | "below_break_even"
+  | "never_profitable"
+  | "thin"
+  | "ok"
+  | "cost_missing"
+  | "too_few_sales";
+
+export type PriceSensitivity = {
+  status: "clear" | "unclear" | "not_enough_data";
+  price_levels: number;
+  elasticity: number | null;
+  low: number | null;
+  high: number | null;
+  weeks: number;
+};
+
+export type PricingRow = {
+  style_code: string;
+  product_name: string;
+  category: string;
+  units: number;
+  revenue: number;
+  net_sales: number;
+  profit: number;
+  average_price: number | null;
+  list_price: number | null;
+  discount: number | null;
+  lowest_price: number | null;
+  highest_price: number | null;
+  margin: number | null;
+  profit_per_unit: number | null;
+  kept_share: number | null;
+  commission_share: number | null;
+  fixed_cost_per_unit: number | null;
+  break_even_price: number | null;
+  headroom: number | null;
+  max_discount: number | null;
+  status: PricingStatus;
+  sensitivity: PriceSensitivity;
+};
+
+export type PricingReport = ReportBase & {
+  products: PricingRow[];
+  counts: Record<PricingStatus, number>;
+  rules: {
+    min_units: number;
+    thin_headroom: number;
+    sensitivity_weeks: number;
+    min_price_levels: number;
+    level_width: number;
+    confidence: number;
+  };
+  sensitivity_period: { start: string; end: string };
+};
+
+export function pricingPath(
+  organizationId: string,
+  period: QuickPeriod,
+  marketplace: string,
+): string {
+  return `/api/v1/analytics/pricing?${query(organizationId, period, marketplace)}`;
 }

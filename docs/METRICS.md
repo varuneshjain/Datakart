@@ -267,6 +267,39 @@ The features must be the same. `scripts/check_snapshots.py` runs this on the rea
 - **A size or colour sold out:** products that still sell and have stock overall, but at least one active variant
   with 0 units. The product total hides these, so they are counted separately.
 
+## Pricing
+
+For each product (style) in the chosen period and marketplace:
+
+- **Average price:** revenue ÷ units ordered (not cancelled), GST included. **List price:** the variants' MRP,
+  weighted the same way. **Discount:** 1 − average price ÷ list price.
+- **Profit (before advertising):** net sales − commission − product cost − every other cost tied to the product's
+  order items. This is the same number the Products page builds from the same sums (checked to ₹0.01).
+- **Break-even price:** the price at which that profit is 0, if every price moved by the same factor and returns,
+  RTO, GST and commission kept the same share of the price, while product cost and per-item costs (shipping,
+  fees, write-offs) stayed the same:
+  break-even = (product cost + other item costs) ÷ units ÷ ((net sales − commission) ÷ revenue).
+- **Headroom:** 1 − break-even ÷ average price: how far the price can fall before each unit loses money.
+  **Largest discount before a loss:** 1 − break-even ÷ list price.
+- **Status:** below break-even (average price under it); thin margin (headroom under 10%); never profitable (GST,
+  returns and commission take the whole price); too few sales (under 10 units); cost missing (an item has no
+  product cost, so no break-even is shown).
+- **Not included:** advertising and other costs not tied to an order item, because they cannot be split by
+  product without an assumption. Competitor prices, because there is no source for them.
+
+### Price sensitivity
+
+- **Data:** the 52 weeks up to the last day with data, in the chosen marketplace. For each week with sales:
+  units and the average price as a share of the list price.
+- **Shown only if** the product sold in at least 26 of those weeks and in at least 80% of the weeks since its
+  first sale there, at three or more price levels (5% of the list price wide) seen in at least 3 weeks each.
+- **Model:** Poisson regression of weekly units on log(price share), with log(1 + the rest of the category's
+  weekly units) as a control for sale events and seasons. The price coefficient is the elasticity: −2 means a
+  10% lower price goes with about 20% more units. A 90% range is given; if it includes 0, the page says there is
+  no clear link.
+- **Limit:** most price changes come from sale events, when demand also rises for other reasons. The category
+  control removes part of that, not all, so treat the number as a rough guide, not a promise.
+
 ## Periods
 
 - Both the start and the end date are included.

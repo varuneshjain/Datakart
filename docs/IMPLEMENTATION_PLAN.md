@@ -398,7 +398,7 @@ Effort is a rough estimate in working days for one developer using Cursor. It is
 - [x] Reorder point, safety stock, stockout and overstock alerts
 
 **Phase 8**
-- [ ] Pricing page
+- [x] Pricing page (a tab on Products: break-even price, room to cut, discount, price sensitivity)
 - [ ] Seven recommendation types from the brief
 - [ ] Conflict handling; accept and dismiss with history
 

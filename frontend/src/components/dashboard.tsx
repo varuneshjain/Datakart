@@ -11,6 +11,7 @@ import { StockPlan } from "@/components/forecast/stock-plan";
 import { SalesOverview } from "@/components/overview/sales-overview";
 import { CategoryAnalytics } from "@/components/products/category-analytics";
 import { ProductDetail } from "@/components/products/product-detail";
+import { PricingPage } from "@/components/products/pricing";
 import { ProductIntelligence } from "@/components/products/product-intelligence";
 import { SalesAnalytics } from "@/components/sales/sales-analytics";
 import { Alert, Button, TextField } from "@/components/ui";
@@ -93,6 +94,7 @@ const PAGES = {
   overview: SalesOverview,
   sales: SalesAnalytics,
   products: ProductIntelligence,
+  pricing: PricingPage,
   categories: CategoryAnalytics,
   product: ProductDetail,
   customers: CustomerSegments,
