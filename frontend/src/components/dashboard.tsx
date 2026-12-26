@@ -12,6 +12,7 @@ import { SalesOverview } from "@/components/overview/sales-overview";
 import { CategoryAnalytics } from "@/components/products/category-analytics";
 import { ProductDetail } from "@/components/products/product-detail";
 import { PricingPage } from "@/components/products/pricing";
+import { Recommendations } from "@/components/recommendations/recommendations";
 import { ProductIntelligence } from "@/components/products/product-intelligence";
 import { SalesAnalytics } from "@/components/sales/sales-analytics";
 import { Alert, Button, TextField } from "@/components/ui";
@@ -95,6 +96,7 @@ const PAGES = {
   sales: SalesAnalytics,
   products: ProductIntelligence,
   pricing: PricingPage,
+  recommendations: Recommendations,
   categories: CategoryAnalytics,
   product: ProductDetail,
   customers: CustomerSegments,

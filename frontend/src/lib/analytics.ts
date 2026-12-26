@@ -560,3 +560,77 @@ export function pricingPath(
 ): string {
   return `/api/v1/analytics/pricing?${query(organizationId, period, marketplace)}`;
 }
+
+export type RecommendationKind =
+  | "restock"
+  | "poor_profitability"
+  | "produce_more"
+  | "produce_less"
+  | "price_review"
+  | "category_demand"
+  | "retention";
+
+export type RecommendationMetric = {
+  label: string;
+  value: number | string | null;
+  unit: "units" | "rupees" | "percent" | "days" | "count" | "text";
+};
+
+export type Recommendation = {
+  key: string;
+  kind: RecommendationKind;
+  subject: string;
+  subject_name: string;
+  title: string;
+  reason: string;
+  metrics: RecommendationMetric[];
+  impact: string;
+  impact_value: number | null;
+  confidence: "High" | "Medium" | "Low";
+  confidence_why: string;
+  action: string;
+  conflicts: string[];
+  previous_decision?: {
+    decision: Decision;
+    decided_at: string;
+    note: string | null;
+  } | null;
+  held_because?: string;
+};
+
+export type Decision = "accepted" | "dismissed" | "reopened";
+
+export type DecisionRow = {
+  recommendation_key: string;
+  kind: RecommendationKind;
+  title: string;
+  decision: Decision;
+  note: string | null;
+  decided_at: string;
+  decided_by: string;
+};
+
+export type RecommendationsReport = ReportBase & {
+  recommendations: {
+    open: Recommendation[];
+    more: Partial<Record<RecommendationKind, number>>;
+    counts: Record<RecommendationKind, number>;
+    decided: Recommendation[];
+    held_back: Recommendation[];
+    history: DecisionRow[];
+    can_decide: boolean;
+    snooze_days: number;
+    max_per_kind: number;
+    lead_time_days: number;
+  } | null;
+};
+
+/** `refresh` changes after a decision so the list loads again; the backend ignores it. */
+export function recommendationsPath(
+  organizationId: string,
+  refresh: number,
+): string {
+  const params = new URLSearchParams({ organization_id: organizationId });
+  if (refresh) params.set("refresh", String(refresh));
+  return `/api/v1/recommendations?${params}`;
+}
