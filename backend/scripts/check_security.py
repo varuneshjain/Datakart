@@ -128,6 +128,26 @@ def check_isolation() -> None:
                 connection.execute(text("select count(*) from app.products")).scalar_one() == 1,
             )
 
+            # User A records a decision about a recommendation.
+            decision = (
+                "insert into app.recommendation_decisions (organization_id, recommendation_key, kind, "
+                "title, decision, decided_by) values (:org, 'restock:CHECK-1', 'restock', "
+                "'Security check', 'accepted', :user)"
+            )
+            connection.execute(text(decision), {"org": organizations[user_a], "user": user_a})
+            check(
+                "A cannot record a decision in someone else's name",
+                is_blocked(connection, decision, {"org": organizations[user_a], "user": user_b}),
+            )
+            check(
+                "Decisions cannot be changed",
+                is_blocked(connection, "update app.recommendation_decisions set decision = 'dismissed'", {}),
+            )
+            check(
+                "Decisions cannot be deleted",
+                is_blocked(connection, "delete from app.recommendation_decisions", {}),
+            )
+
             # With no signed-in user, nothing is visible.
             connection.execute(text("select set_config('app.user_id', '', true)"))
             check(
@@ -185,6 +205,14 @@ def check_isolation() -> None:
                 ), other).scalar_one() == 0,
             )
             check(
+                "B cannot see A's decisions",
+                connection.execute(text("select count(*) from app.recommendation_decisions")).scalar_one() == 0,
+            )
+            check(
+                "B cannot record a decision for A's organization",
+                is_blocked(connection, decision, {"org": organizations[user_a], "user": user_b}),
+            )
+            check(
                 "B cannot add a product to A's organization",
                 is_blocked(
                     connection,
@@ -203,6 +231,24 @@ def check_isolation() -> None:
                     "'synthetic')",
                     {"product": product_a},
                 ),
+            )
+
+            # Last, B joins A's organization as a viewer: B may read but not decide.
+            connection.execute(text("reset role"))
+            connection.execute(
+                text("insert into app.organization_members (organization_id, user_id, role) "
+                     "values (:org, :user, 'viewer')"),
+                other,
+            )
+            connection.execute(text(f"set local role {APP_ROLE}"))
+            act_as(connection, user_b)
+            check(
+                "A viewer can see the organization's decisions",
+                connection.execute(text("select count(*) from app.recommendation_decisions")).scalar_one() == 1,
+            )
+            check(
+                "A viewer cannot record a decision",
+                is_blocked(connection, decision, {"org": organizations[user_a], "user": user_b}),
             )
         finally:
             transaction.rollback()

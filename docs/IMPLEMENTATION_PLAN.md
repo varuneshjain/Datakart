@@ -399,8 +399,8 @@ Effort is a rough estimate in working days for one developer using Cursor. It is
 
 **Phase 8**
 - [x] Pricing page (a tab on Products: break-even price, room to cut, discount, price sensitivity)
-- [ ] Seven recommendation types from the brief
-- [ ] Conflict handling; accept and dismiss with history
+- [x] Seven recommendation types from the brief (rules and API; the page comes next)
+- [ ] Conflict handling; accept and dismiss with history (backend done: conflicts, decisions table, API)
 
 **Phase 9**
 - [ ] Marketplace page showing "Not connected" or "CSV import", never a simulated connection

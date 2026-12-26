@@ -300,6 +300,35 @@ For each product (style) in the chosen period and marketplace:
 - **Limit:** most price changes come from sale events, when demand also rises for other reasons. The category
   control removes part of that, not all, so treat the number as a rough guide, not a promise.
 
+## Recommendations
+
+Worked out on each request from numbers that are already tested: the stock plan (lead time 14 ± 4 days),
+the product and category forecasts, the pricing report for the last 90 days and the churn report. Each has
+a title, reason, supporting numbers, expected impact, confidence and suggested action. Nothing is carried out
+automatically; accepting only records the decision.
+
+| Kind | When | Impact shown | Confidence |
+|---|---|---|---|
+| Restock | Stock is out, or at or below the reorder point | Units (and ₹ at the average price) that may be missed before new stock arrives: d × lead time − on hand | From the product forecast's backtest miss on the 4-week total: under 30% High, under 60% Medium, else Low; slow sellers Low |
+| Loses money on each unit | Average price below break-even, or no price can cover costs | Profit lost in the last 90 days (before advertising) | By units sold (below) |
+| Make more | Units in the last 8 in-stock weeks at least 25% above the 8 before, and at least 16 units | Extra units if the higher rate holds × profit a unit | As restock |
+| Make less | Overstocked, and either stock lasts over 2 × the overstock limit or units fell at least 25% | Stock value at cost beyond the overstock limit | High if even the top of the forecast range would leave over the overstock limit of stock; else Medium |
+| Review the price | Profitable, but the price is less than 10% above break-even | 1% more on the average price × the share of each rupee left after returns, RTO, GST and commission × units, "if sales held" | By units in 90 days |
+| Category demand rising | Last 30 days' units at least 20% above the 30 before, and at least 30 units | The category forecast for the next 30 days, with its range | From the category forecast's backtest miss: under 30% High, else Medium; untested Low |
+| Win back customers | High churn risk and spend in the top quarter of customers active in the last year | Their yearly spend, and the part at risk (spend × churn probability) | Model shown: High if its PR-AUC is at least 0.8, else Medium; simple rule Low |
+
+Confidence by units sold (loses money, price review): 50 or more High, 20 or more Medium, fewer Low.
+
+- **Conflicts:** "make more" is held back, with the reason, if the product loses money on each unit or its stock
+  already counts as overstock. A restock of a product that loses money keeps a warning and drops one confidence
+  level. "Make more" of a product with a thin margin carries a note pointing to its price review.
+- **Order:** by kind (restock, loses money, make more, make less, price review, category, customers), then by
+  impact in rupees. At most 10 of each kind are listed; the page says how many more there are.
+- **Decisions:** owners, admins and analysts can accept, dismiss or reopen; viewers can only read. Each decision
+  is a new row in `recommendation_decisions` (never changed or deleted), with who and when. An accepted or
+  dismissed recommendation leaves the open list for 30 days; if the rule still finds it after that, it comes back
+  showing the earlier decision. Reopening brings it back at once.
+
 ## Periods
 
 - Both the start and the end date are included.
