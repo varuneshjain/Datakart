@@ -6,7 +6,7 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 from sqlalchemy.exc import SQLAlchemyError
 
-from app.api.v1 import accounts, analytics, imports, recommendations
+from app.api.v1 import accounts, analytics, imports, marketplaces, recommendations
 from app.core.config import get_settings
 from app.core.database import check_connection
 from app.core.errors import add_error_handling
@@ -25,6 +25,7 @@ app.include_router(accounts.router)
 app.include_router(imports.router)
 app.include_router(analytics.router)
 app.include_router(recommendations.router)
+app.include_router(marketplaces.router)
 
 
 class HealthResponse(BaseModel):

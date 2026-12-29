@@ -25,15 +25,25 @@ function NavLinks({ query = "" }: { query?: string }) {
     <>
       {LINKS.map((link) => {
         // A product's own page belongs under Products, Churn risk under Customers, product forecasts under Forecast.
-        const nested = ["/dashboard/products", "/dashboard/customers", "/dashboard/forecast"].includes(link.href);
-        const here = path === link.href || (nested && path.startsWith(`${link.href}/`));
+        const nested = [
+          "/dashboard/products",
+          "/dashboard/customers",
+          "/dashboard/forecast",
+          "/dashboard/import",
+        ].includes(link.href);
+        const here =
+          path === link.href || (nested && path.startsWith(`${link.href}/`));
         return (
           <Link
             key={link.href}
-            href={link.keepsFilters && query ? `${link.href}?${query}` : link.href}
+            href={
+              link.keepsFilters && query ? `${link.href}?${query}` : link.href
+            }
             aria-current={path === link.href ? "page" : undefined}
             className={`rounded-full px-3.5 py-2.5 text-sm sm:px-4 ${
-              here ? "bg-navy font-semibold text-white" : "bg-white hover:bg-accent-soft"
+              here
+                ? "bg-navy font-semibold text-white"
+                : "bg-white hover:bg-accent-soft"
             }`}
           >
             {link.label}

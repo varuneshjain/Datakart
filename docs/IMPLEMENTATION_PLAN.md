@@ -1,7 +1,7 @@
 # DataKart: Implementation Plan
 
-Status: **Phases 1 to 7 are complete. Phase 8 is next.**
-Written: 16/12/2026. Last updated: 24/12/2026.
+Status: **Phases 1 to 8 are complete. Phase 9 is next.**
+Written: 16/12/2026. Last updated: 26/12/2026.
 Scope: architecture, folder structure, roadmap, dependencies and acceptance criteria.
 
 Changes on 17/12/2026: development uses hosted Supabase instead of Docker (D4), migrations use a small Python script instead of the Supabase CLI, and sign-in, organizations and the app shell moved from Phase 1 to Phase 2.
@@ -399,12 +399,12 @@ Effort is a rough estimate in working days for one developer using Cursor. It is
 
 **Phase 8**
 - [x] Pricing page (a tab on Products: break-even price, room to cut, discount, price sensitivity)
-- [x] Seven recommendation types from the brief (rules and API; the page comes next)
-- [ ] Conflict handling; accept and dismiss with history (backend done: conflicts, decisions table, API)
+- [x] Seven recommendation types from the brief (Advice page)
+- [x] Conflict handling; accept and dismiss with history
 
 **Phase 9**
-- [ ] Marketplace page showing "Not connected" or "CSV import", never a simulated connection
-- [ ] Check of real API access and terms for each marketplace
+- [x] Marketplace page showing "Not connected" or "CSV import", never a simulated connection
+- [x] Check of real API access and terms for each marketplace ([MARKETPLACE_ACCESS.md](MARKETPLACE_ACCESS.md))
 - [ ] CSV, Excel and PDF exports, protected against spreadsheet formula injection
 - [ ] Profile, organization, members and thresholds
 

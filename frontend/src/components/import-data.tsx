@@ -5,8 +5,15 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { AppHeader, useSignOut } from "@/components/app-header";
 import { ImportHistory } from "@/components/import-history";
+import { ImportTabs } from "@/components/marketplaces/import-tabs";
 import { Alert } from "@/components/ui";
-import { callApi, errorMessage, loadMe, SignedOutError, type Organization } from "@/lib/api";
+import {
+  callApi,
+  errorMessage,
+  loadMe,
+  SignedOutError,
+  type Organization,
+} from "@/lib/api";
 
 type Template = "products" | "orders";
 
@@ -23,9 +30,15 @@ type Result = {
 };
 
 /** The chosen template's tile takes a bento colour. */
-const TILE_COLOURS = { products: "bg-teal text-white", orders: "bg-rust text-white" };
+const TILE_COLOURS = {
+  products: "bg-teal text-white",
+  orders: "bg-rust text-white",
+};
 
-const TEMPLATES: Record<Template, { title: string; text: string; file: string }> = {
+const TEMPLATES: Record<
+  Template,
+  { title: string; text: string; file: string }
+> = {
   products: {
     title: "Products",
     text: "Your styles, sizes, colours, MRP and cost. Upload these first.",
@@ -42,7 +55,9 @@ const UPLOAD_SECONDS = 120;
 
 export function ImportData() {
   const signOut = useSignOut();
-  const [organization, setOrganization] = useState<Organization | null | undefined>(undefined);
+  const [organization, setOrganization] = useState<
+    Organization | null | undefined
+  >(undefined);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [template, setTemplate] = useState<Template>("products");
   const [file, setFile] = useState<File | null>(null);
@@ -84,7 +99,11 @@ export function ImportData() {
     setBusy(preview ? "checking" : "saving");
     setError(null);
     try {
-      const response = await callApi("/api/v1/imports", { method: "POST", body: form }, UPLOAD_SECONDS);
+      const response = await callApi(
+        "/api/v1/imports",
+        { method: "POST", body: form },
+        UPLOAD_SECONDS,
+      );
       setResult(await response.json());
       if (!preview) setSaves((count) => count + 1);
     } catch (problem) {
@@ -100,36 +119,54 @@ export function ImportData() {
     void send(true);
   }
 
-  const canImport = organization && ["owner", "admin"].includes(organization.role);
+  const canImport =
+    organization && ["owner", "admin"].includes(organization.role);
 
   return (
     <>
       <AppHeader />
       <main className="mx-auto w-full max-w-6xl flex-1 space-y-8 px-4 pt-4 pb-12 sm:px-6">
+        <ImportTabs />
         <div>
-          <p className="text-sm font-semibold tracking-wide text-muted uppercase">Import data</p>
-          <h1 className="mt-1 font-display text-3xl font-bold sm:text-4xl">Bring in your sales</h1>
+          <p className="text-sm font-semibold tracking-wide text-muted uppercase">
+            Import data
+          </p>
+          <h1 className="mt-1 font-display text-3xl font-bold sm:text-4xl">
+            Bring in your sales
+          </h1>
           <p className="mt-2 max-w-2xl text-muted">
-            Upload a CSV or Excel file. We check every row and show you the result before anything is saved.
+            Upload a CSV or Excel file. We check every row and show you the
+            result before anything is saved.
           </p>
         </div>
 
-        {organization === undefined && !loadError && <p role="status" className="text-muted">Loading…</p>}
+        {organization === undefined && !loadError && (
+          <p role="status" className="text-muted">
+            Loading…
+          </p>
+        )}
         {loadError && <Alert>{loadError}</Alert>}
         {organization === null && (
           <p className="text-muted">
             Set up your business first on the{" "}
-            <Link href="/dashboard" className="font-medium text-navy underline">overview page</Link>.
+            <Link href="/dashboard" className="font-medium text-navy underline">
+              overview page
+            </Link>
+            .
           </p>
         )}
         {organization && !canImport && (
-          <Alert>Only owners and admins of {organization.name} can import data.</Alert>
+          <Alert>
+            Only owners and admins of {organization.name} can import data.
+          </Alert>
         )}
 
         {canImport && (
           <>
             <fieldset className="grid gap-4 sm:grid-cols-2">
-              <legend className="mb-3 font-display text-lg font-semibold">1. What are you uploading?</legend>
+              <legend className="mb-3 font-display text-lg font-semibold">
+                1. What are you uploading?
+              </legend>
               {(Object.keys(TEMPLATES) as Template[]).map((key) => (
                 <label
                   key={key}
@@ -146,11 +183,19 @@ export function ImportData() {
                     className="mt-1.5 size-4 accent-navy"
                   />
                   <span className="space-y-1">
-                    <span className="block font-display text-xl font-semibold">{TEMPLATES[key].title}</span>
-                    <span className={`block text-sm ${template === key ? "opacity-90" : "text-muted"}`}>
+                    <span className="block font-display text-xl font-semibold">
+                      {TEMPLATES[key].title}
+                    </span>
+                    <span
+                      className={`block text-sm ${template === key ? "opacity-90" : "text-muted"}`}
+                    >
                       {TEMPLATES[key].text}
                     </span>
-                    <a href={TEMPLATES[key].file} download className="inline-block pt-1 text-sm font-semibold underline">
+                    <a
+                      href={TEMPLATES[key].file}
+                      download
+                      className="inline-block pt-1 text-sm font-semibold underline"
+                    >
                       Download template
                     </a>
                   </span>
@@ -158,10 +203,17 @@ export function ImportData() {
               ))}
             </fieldset>
 
-            <form onSubmit={check} className="pop space-y-5 rounded-[28px] bg-white p-6">
+            <form
+              onSubmit={check}
+              className="pop space-y-5 rounded-[28px] bg-white p-6"
+            >
               <label className="block">
-                <span className="font-display text-lg font-semibold">2. Choose a file</span>
-                <span className="block text-sm text-muted">.csv or .xlsx, up to 5 MB</span>
+                <span className="font-display text-lg font-semibold">
+                  2. Choose a file
+                </span>
+                <span className="block text-sm text-muted">
+                  .csv or .xlsx, up to 5 MB
+                </span>
                 <input
                   ref={fileInput}
                   type="file"
@@ -197,7 +249,9 @@ export function ImportData() {
           </>
         )}
 
-        {organization && <ImportHistory organizationId={organization.id} refresh={saves} />}
+        {organization && (
+          <ImportHistory organizationId={organization.id} refresh={saves} />
+        )}
       </main>
     </>
   );
@@ -216,35 +270,59 @@ function ResultPanel({
   onSave: () => void;
   onAnother: () => void;
 }) {
-  const newRows = result.saved ? result.rows_saved : result.rows_ready - result.rows_already_saved;
+  const newRows = result.saved
+    ? result.rows_saved
+    : result.rows_ready - result.rows_already_saved;
   const problemRows = new Set(result.errors.map((e) => e.row)).size;
   const stats = [
     ["Rows in file", result.rows_read, "bg-indigo text-white"],
-    [result.saved ? "Rows saved" : "Ready to save", newRows, "bg-teal text-white"],
-    ["Already saved before", result.rows_already_saved, "bg-amber text-amber-ink"],
-    ["Rows with problems", problemRows, problemRows > 0 ? "bg-rust text-white" : "bg-canvas"],
+    [
+      result.saved ? "Rows saved" : "Ready to save",
+      newRows,
+      "bg-teal text-white",
+    ],
+    [
+      "Already saved before",
+      result.rows_already_saved,
+      "bg-amber text-amber-ink",
+    ],
+    [
+      "Rows with problems",
+      problemRows,
+      problemRows > 0 ? "bg-rust text-white" : "bg-canvas",
+    ],
   ] as const;
 
   return (
-    <section aria-live="polite" className="pop space-y-5 rounded-[28px] bg-white p-6">
-      <h2 className="font-display text-xl font-semibold">{result.saved ? "Upload saved" : "Check result"}</h2>
+    <section
+      aria-live="polite"
+      className="pop space-y-5 rounded-[28px] bg-white p-6"
+    >
+      <h2 className="font-display text-xl font-semibold">
+        {result.saved ? "Upload saved" : "Check result"}
+      </h2>
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {stats.map(([label, value, colours]) => (
           <div key={label} className={`rounded-2xl p-4 ${colours}`}>
             <dt className="text-sm opacity-90">{label}</dt>
-            <dd className="mt-1 font-display text-3xl font-bold tabular-nums">{value.toLocaleString("en-IN")}</dd>
+            <dd className="mt-1 font-display text-3xl font-bold tabular-nums">
+              {value.toLocaleString("en-IN")}
+            </dd>
           </div>
         ))}
       </dl>
 
       {result.removed_personal_columns.length > 0 && (
         <p className="rounded-2xl bg-accent-soft px-4 py-3 text-sm">
-          These columns hold personal details, so they were removed and will not be saved:{" "}
+          These columns hold personal details, so they were removed and will not
+          be saved:{" "}
           <strong>{result.removed_personal_columns.join(", ")}</strong>
         </p>
       )}
       {result.ignored_columns.length > 0 && (
-        <p className="text-sm text-muted">Columns not used: {result.ignored_columns.join(", ")}</p>
+        <p className="text-sm text-muted">
+          Columns not used: {result.ignored_columns.join(", ")}
+        </p>
       )}
 
       {result.errors.length > 0 && (
@@ -254,16 +332,24 @@ function ResultPanel({
             <table className="w-full text-left text-sm">
               <thead className="sticky top-0 bg-canvas">
                 <tr>
-                  <th scope="col" className="px-3 py-2 font-medium">Row</th>
-                  <th scope="col" className="px-3 py-2 font-medium">Column</th>
-                  <th scope="col" className="px-3 py-2 font-medium">Problem</th>
+                  <th scope="col" className="px-3 py-2 font-medium">
+                    Row
+                  </th>
+                  <th scope="col" className="px-3 py-2 font-medium">
+                    Column
+                  </th>
+                  <th scope="col" className="px-3 py-2 font-medium">
+                    Problem
+                  </th>
                 </tr>
               </thead>
               <tbody>
                 {result.errors.map((problem, index) => (
                   <tr key={index} className="border-t border-line">
                     <td className="px-3 py-2">{problem.row}</td>
-                    <td className="px-3 py-2 font-mono text-xs">{problem.column ?? "—"}</td>
+                    <td className="px-3 py-2 font-mono text-xs">
+                      {problem.column ?? "—"}
+                    </td>
                     <td className="px-3 py-2">{problem.message}</td>
                   </tr>
                 ))}
@@ -272,7 +358,8 @@ function ResultPanel({
           </div>
           {result.error_count > result.errors.length && (
             <p className="text-sm text-muted">
-              Showing the first {result.errors.length} of {result.error_count} problems.
+              Showing the first {result.errors.length} of {result.error_count}{" "}
+              problems.
             </p>
           )}
         </div>
@@ -286,11 +373,15 @@ function ResultPanel({
             disabled={busy !== null}
             className="rounded-full bg-navy px-6 py-3 font-semibold text-white hover:bg-navy/90 disabled:opacity-60"
           >
-            {busy === "saving" ? "Saving…" : `Save ${newRows.toLocaleString("en-IN")} ${newRows === 1 ? "row" : "rows"}`}
+            {busy === "saving"
+              ? "Saving…"
+              : `Save ${newRows.toLocaleString("en-IN")} ${newRows === 1 ? "row" : "rows"}`}
           </button>
         )}
         {!result.saved && newRows === 0 && (
-          <p className="text-sm text-muted">Nothing new to save. Fix the problems and check the file again.</p>
+          <p className="text-sm text-muted">
+            Nothing new to save. Fix the problems and check the file again.
+          </p>
         )}
         {result.saved && template === "products" && (
           <p className="text-sm text-muted">Next, upload your orders file.</p>
