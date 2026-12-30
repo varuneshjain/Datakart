@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
 import { AppHeader, useSignOut } from "@/components/app-header";
@@ -16,14 +17,25 @@ import { PricingPage } from "@/components/products/pricing";
 import { Recommendations } from "@/components/recommendations/recommendations";
 import { ProductIntelligence } from "@/components/products/product-intelligence";
 import { SalesAnalytics } from "@/components/sales/sales-analytics";
+import { SettingsPage } from "@/components/settings/settings";
 import { Alert, Button, TextField } from "@/components/ui";
-import { callApi, errorMessage, loadMe, SignedOutError, type Me } from "@/lib/api";
+import {
+  callApi,
+  errorMessage,
+  loadMe,
+  SignedOutError,
+  type Me,
+} from "@/lib/api";
+import {
+  pickBusiness,
+  readChosenBusiness,
+  saveChosenBusiness,
+} from "@/lib/business";
 
 type State =
   | { kind: "loading" }
   | { kind: "error"; message: string }
   | { kind: "ready"; me: Me };
-
 
 export function Dashboard({ view = "overview" }: { view?: View }) {
   const [state, setState] = useState<State>({ kind: "loading" });
@@ -86,10 +98,6 @@ export function Dashboard({ view = "overview" }: { view?: View }) {
   );
 }
 
-const CHOSEN_BUSINESS = "datakart.business";
-// The key used before the rename, read once so the chosen business is not forgotten.
-const OLD_CHOSEN_BUSINESS = "marketmind.business";
-
 type View = keyof typeof PAGES;
 
 const PAGES = {
@@ -106,6 +114,7 @@ const PAGES = {
   forecast: DemandForecast,
   forecast_products: ProductForecast,
   stock: StockPlan,
+  settings: SettingsPage,
 };
 
 function Welcome({
@@ -117,31 +126,28 @@ function Welcome({
   view: View;
   onSignedOut: () => void;
 }) {
-  const [chosenId, setChosenId] = useState(() => {
-    try {
-      return window.localStorage.getItem(CHOSEN_BUSINESS) ?? window.localStorage.getItem(OLD_CHOSEN_BUSINESS);
-    } catch {
-      return null;
-    }
-  });
-  const organization = me.organizations.find((item) => item.id === chosenId) ?? me.organizations[0];
+  const [chosenId, setChosenId] = useState(readChosenBusiness);
+  const organization = pickBusiness(me.organizations, chosenId)!;
   const Page = PAGES[view];
 
   function choose(id: string) {
     setChosenId(id);
-    try {
-      window.localStorage.setItem(CHOSEN_BUSINESS, id);
-    } catch {
-      // Not remembering the choice is fine.
-    }
+    saveChosenBusiness(id);
   }
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-muted">
-          Welcome, <span className="font-semibold text-navy">{me.full_name}</span> · {organization.name} ·{" "}
-          {organization.role}
+          Welcome,{" "}
+          <span className="font-semibold text-navy">{me.full_name}</span> ·{" "}
+          {organization.name} · {organization.role} ·{" "}
+          <Link
+            href="/dashboard/settings"
+            className="font-semibold text-indigo underline-offset-4 hover:underline"
+          >
+            Settings
+          </Link>
         </p>
         {me.organizations.length > 1 && (
           <label className="flex items-center gap-2 text-sm">
@@ -160,7 +166,11 @@ function Welcome({
           </label>
         )}
       </div>
-      <Page key={organization.id} organization={organization} onSignedOut={onSignedOut} />
+      <Page
+        key={organization.id}
+        organization={organization}
+        onSignedOut={onSignedOut}
+      />
     </div>
   );
 }
@@ -202,7 +212,9 @@ function Setup({
     <div className="pop max-w-md rounded-[28px] bg-white p-8">
       <form onSubmit={handleSubmit} className="space-y-5">
         <div>
-          <h1 className="font-display text-3xl font-bold">Set up your account</h1>
+          <h1 className="font-display text-3xl font-bold">
+            Set up your account
+          </h1>
           <p className="mt-1 text-muted">Signed in as {me.email}</p>
         </div>
         <TextField

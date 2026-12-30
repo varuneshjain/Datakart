@@ -90,7 +90,8 @@ def check_isolation() -> None:
             for user in (user_a, user_b):
                 connection.execute(text("reset role"))
                 connection.execute(
-                    text("insert into auth.users (id) values (:id)"), {"id": user}
+                    text("insert into auth.users (id, email) values (:id, :email)"),
+                    {"id": user, "email": f"{user}@check.invalid"},
                 )
                 connection.execute(text(f"set local role {APP_ROLE}"))
                 connection.execute(
@@ -254,11 +255,75 @@ def check_isolation() -> None:
             transaction.rollback()
 
 
+def check_members() -> None:
+    """Who may add, change and remove members (migration 0006)."""
+    owner, admin, analyst, outsider = (uuid4() for _ in range(4))
+    emails = {user: f"{user}@check.invalid" for user in (owner, admin, analyst, outsider)}
+    with get_admin_engine().connect() as connection:
+        transaction = connection.begin()
+        try:
+            for user, email in emails.items():
+                connection.execute(text("insert into auth.users (id, email) values (:id, :email)"),
+                                   {"id": user, "email": email})
+                connection.execute(text("insert into app.profiles (id, full_name) values (:id, 'Members check')"),
+                                   {"id": user})
+            connection.execute(text(f"set local role {APP_ROLE}"))
+            act_as(connection, owner)
+            org = connection.execute(text("select app.create_organization('Members check')")).scalar_one()
+
+            def call(statement: str, **values) -> bool:
+                """True if the call was refused."""
+                return is_blocked(connection, f"select {statement}", {"org": org, **values})
+
+            add = "app.add_member(:org, :email, :role)"
+            check("The owner can add an admin",
+                  not call(add, email=emails[admin], role="admin")
+                  and connection.execute(text(f"select {add}"),
+                                         {"org": org, "email": emails[admin], "role": "admin"}).scalar_one() == admin)
+            connection.execute(text(f"select {add}"), {"org": org, "email": emails[analyst], "role": "analyst"})
+            check("Adding an email with no account is refused",
+                  call(add, email="nobody@check.invalid", role="viewer"))
+            check("Members cannot be added directly",
+                  is_blocked(connection, "insert into app.organization_members (organization_id, user_id, role) "
+                                         "values (:org, :user, 'owner')", {"org": org, "user": outsider}))
+
+            act_as(connection, admin)
+            check("An admin cannot give the admin role", call(add, email=emails[outsider], role="admin"))
+            check("An admin cannot change the owner's role",
+                  call("app.change_member_role(:org, :user, 'viewer')", user=owner))
+            check("An admin can make an analyst a viewer",
+                  not call("app.change_member_role(:org, :user, 'viewer')", user=analyst))
+            connection.execute(text("select app.change_member_role(:org, :user, 'viewer')"),
+                               {"org": org, "user": analyst})
+
+            act_as(connection, analyst)
+            check("A viewer cannot add members", call(add, email=emails[outsider], role="viewer"))
+            check("A viewer cannot remove others", call("app.remove_member(:org, :user)", user=admin))
+
+            act_as(connection, outsider)
+            check("An outsider cannot list members", call("* from app.organization_member_list(:org)"))
+            check("An outsider cannot add themselves", call(add, email=emails[outsider], role="owner"))
+
+            act_as(connection, owner)
+            check("The last owner cannot step down",
+                  call("app.change_member_role(:org, :user, 'admin')", user=owner))
+            check("The last owner cannot leave", call("app.remove_member(:org, :user)", user=owner))
+            check("Members list shows emails to members",
+                  connection.execute(text("select count(email) from app.organization_member_list(:org)"),
+                                     {"org": org}).scalar_one() == 3)
+
+            act_as(connection, analyst)
+            check("A member can leave", not call("app.remove_member(:org, :user)", user=analyst))
+        finally:
+            transaction.rollback()
+
+
 def main() -> None:
     check_login()
     check_every_table_is_protected()
     check_connection_reuse()
     check_isolation()
+    check_members()
     if failures:
         raise SystemExit(f"{failures} check(s) failed. Do not continue.")
     print("All checks passed.")

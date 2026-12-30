@@ -113,7 +113,7 @@ Next.js frontend  --- REST + JWT --->  FastAPI backend
 7. Business tables live in an `app` schema that is not exposed through Supabase's public data API.
 8. Use Supabase's newer publishable and secret keys. The older `anon` and `service_role` keys are being retired, with late 2026 given as a provisional date [8]. The secret key exists only in the backend environment.
 
-Roles: `owner`, `admin`, `analyst` (read and export), `viewer` (read only).
+Roles: `owner`, `admin`, `analyst` (read and export), `viewer` (read only). Members are added by the email of an existing account; only owners give or change the owner and admin roles, and a business always keeps one owner (migration 0006).
 
 ---
 
@@ -405,8 +405,8 @@ Effort is a rough estimate in working days for one developer using Cursor. It is
 **Phase 9**
 - [x] Marketplace page showing "Not connected" or "CSV import", never a simulated connection
 - [x] Check of real API access and terms for each marketplace ([MARKETPLACE_ACCESS.md](MARKETPLACE_ACCESS.md))
-- [ ] CSV, Excel and PDF exports, protected against spreadsheet formula injection
-- [ ] Profile, organization, members and thresholds
+- [x] CSV, Excel and PDF exports, protected against spreadsheet formula injection
+- [ ] Profile, organization, members and thresholds (profile, business name and members done in migration 0006; thresholds next)
 
 **Phase 10**
 - [ ] Security and dependency review

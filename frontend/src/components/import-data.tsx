@@ -6,6 +6,11 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { AppHeader, useSignOut } from "@/components/app-header";
 import { ImportHistory } from "@/components/import-history";
 import { ImportTabs } from "@/components/marketplaces/import-tabs";
+import {
+  pickBusiness,
+  readChosenBusiness,
+  saveChosenBusiness,
+} from "@/lib/business";
 import { Alert } from "@/components/ui";
 import {
   callApi,
@@ -58,6 +63,7 @@ export function ImportData() {
   const [organization, setOrganization] = useState<
     Organization | null | undefined
   >(undefined);
+  const [organizations, setOrganizations] = useState<Organization[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [template, setTemplate] = useState<Template>("products");
   const [file, setFile] = useState<File | null>(null);
@@ -70,7 +76,14 @@ export function ImportData() {
   useEffect(() => {
     let active = true;
     loadMe()
-      .then((me) => active && setOrganization(me.organizations[0] ?? null))
+      .then((me) => {
+        if (!active) return;
+        // The business chosen in the header, not simply the first one.
+        setOrganizations(me.organizations);
+        setOrganization(
+          pickBusiness(me.organizations, readChosenBusiness()) ?? null,
+        );
+      })
       .catch((problem) => {
         if (!active) return;
         if (problem instanceof SignedOutError) void signOut();
@@ -138,6 +151,35 @@ export function ImportData() {
             Upload a CSV or Excel file. We check every row and show you the
             result before anything is saved.
           </p>
+          {organization && (
+            <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+              <span className="text-muted">Importing into</span>
+              {organizations.length > 1 ? (
+                <select
+                  aria-label="Business to import into"
+                  value={organization.id}
+                  onChange={(event) => {
+                    const next = organizations.find(
+                      (o) => o.id === event.target.value,
+                    );
+                    if (!next) return;
+                    saveChosenBusiness(next.id);
+                    setOrganization(next);
+                    reset();
+                  }}
+                  className="rounded-full border border-line bg-white px-4 py-2 font-semibold"
+                >
+                  {organizations.map((o) => (
+                    <option key={o.id} value={o.id}>
+                      {o.name}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <strong className="font-semibold">{organization.name}</strong>
+              )}
+            </div>
+          )}
         </div>
 
         {organization === undefined && !loadError && (
