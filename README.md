@@ -14,7 +14,7 @@ Sales analytics for clothing businesses that sell on Amazon, Flipkart, Meesho, M
 
 ## First-time setup
 
-Run these in PowerShell from the `marketmind-ai` folder.
+Run these in PowerShell from the `Datakart` folder.
 
 **1. Backend**
 
@@ -57,7 +57,7 @@ In Supabase, under **Authentication > URL Configuration**, set **Site URL** to `
 
 ## Load demo data (optional)
 
-From the `marketmind-ai` folder, after you have signed up and created a business:
+From the `Datakart` folder, after you have signed up and created a business:
 
 ```powershell
 .\backend\.venv\Scripts\python.exe data\generator\generate.py
