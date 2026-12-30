@@ -410,7 +410,7 @@ Effort is a rough estimate in working days for one developer using Cursor. It is
 
 **Phase 10**
 - [x] Security and dependency review ([SECURITY_REVIEW.md](SECURITY_REVIEW.md))
-- [ ] Load test with the 50,000-order dataset
+- [x] Load test with the 50,000-order dataset ([LOAD_TEST.md](LOAD_TEST.md))
 - [ ] Deployment, backups and user guide
 
 ---

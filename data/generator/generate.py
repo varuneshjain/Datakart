@@ -4,8 +4,12 @@ Run from the project folder:
     backend\\.venv\\Scripts\\python.exe data\\generator\\generate.py
 
 The same command always creates exactly the same files.
+
+A bigger dataset for load testing goes to its own folder, so the demo files stay as they are:
+    backend\\.venv\\Scripts\\python.exe data\\generator\\generate.py --orders 50000 --customers 10000 --out data\\load
 """
 
+import argparse
 import csv
 import math
 import random
@@ -25,6 +29,7 @@ DAYS = [c.START + timedelta(days=i) for i in range((c.END - c.START).days + 1)]
 
 rng = random.Random(c.SEED)
 MAX_ORDERS_PER_CUSTOMER = 30
+DEMO_ORDERS = c.ORDERS  # the order count the stock levels below were tuned for
 
 
 def money(value: float | Decimal) -> Decimal:
@@ -162,6 +167,16 @@ def pick_variant(products_by_category, variants_by_product, stock, day: date):
 
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description="Create the synthetic demo dataset.")
+    parser.add_argument("--orders", type=int, default=c.ORDERS, help=f"orders in total (default {c.ORDERS})")
+    parser.add_argument("--customers", type=int, default=c.CUSTOMERS, help=f"customers (default {c.CUSTOMERS})")
+    parser.add_argument("--out", type=Path, default=OUT, help="folder for the CSV files (default data/synthetic)")
+    args = parser.parse_args()
+    if args.customers < 10 or args.orders < 2 * args.customers:
+        raise SystemExit("Use at least 10 customers and at least twice as many orders as customers.")
+    c.ORDERS, c.CUSTOMERS = args.orders, args.customers
+    out = args.out.resolve()
+
     categories, products, variants, costs = build_catalogue()
     customers = build_customers()
     variant_by_id = {v["variant_id"]: v for v in variants}
@@ -185,11 +200,13 @@ def main() -> None:
     headers.sort(key=lambda h: (h["day"], h.get("platform", ""), h.get("customer", {}).get("customer_id", "")))
 
     # Stock moves day by day. Some products are kept low on purpose.
+    # Stock levels were set for the demo's order count; a bigger dataset keeps more stock.
+    stock_scale = c.ORDERS / DEMO_ORDERS
     stock = {}
     reorder = {}
     for v in variants:
         popularity = product_by_id[v["product_id"]]["_popularity"]
-        target = max(4, int(popularity * 120))
+        target = max(4, int(popularity * 120 * stock_scale))
         if rng.random() < 0.15:
             target = max(2, target // 3)
         reorder[v["variant_id"]] = target
@@ -409,11 +426,14 @@ def main() -> None:
             print("PROBLEM:", p)
         raise SystemExit(f"{len(problems)} problem(s). The files were not written.")
 
-    OUT.mkdir(parents=True, exist_ok=True)
+    out.mkdir(parents=True, exist_ok=True)
+    if out != OUT:
+        # Bigger datasets are for testing only and can be made again, so git leaves them out.
+        (out / ".gitignore").write_text("*\n", encoding="utf-8")
     for name, rows in tables.items():
-        write(OUT / f"{name}.csv", rows)
+        write(out / f"{name}.csv", rows)
         print(f"{name:<24} {len(rows):>8,} rows")
-    print(f"All files are in {OUT}")
+    print(f"All files are in {out}")
 
 
 def write(path: Path, rows: list[dict]) -> None:

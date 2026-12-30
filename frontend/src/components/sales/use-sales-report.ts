@@ -15,7 +15,8 @@ export function useSalesFilters() {
   const path = usePathname();
 
   const asked = params.get("period");
-  const period = QUICK_PERIODS.find((item) => item.id === asked)?.id ?? DEFAULT_PERIOD;
+  const period =
+    QUICK_PERIODS.find((item) => item.id === asked)?.id ?? DEFAULT_PERIOD;
   const chosen = params.get("marketplace");
   const marketplace = MARKETPLACES.find((item) => item.id === chosen)?.id ?? "";
 
@@ -55,6 +56,9 @@ type Result<T> = { key: string } & ({ report: T } | { error: string });
  * Loads one report from the API. While a new one loads, the last one stays
  * available, marked as loading, so the page does not jump.
  */
+/** How long a report may take before the page gives up and offers to try again. */
+export const REPORT_TIMEOUT_SECONDS = 60;
+
 export function useReport<T>(path: string, onSignedOut: () => void) {
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState<Result<T> | null>(null);
@@ -63,7 +67,9 @@ export function useReport<T>(path: string, onSignedOut: () => void) {
 
   useEffect(() => {
     let active = true;
-    callApi(path, {}, 20)
+    // Up to a minute: the first visit after new data may train forecast and churn models
+    // (about 25 seconds with 50,000 orders, see docs/LOAD_TEST.md). Later visits are quick.
+    callApi(path, {}, REPORT_TIMEOUT_SECONDS)
       .then((response) => response.json() as Promise<T>)
       .then((report) => {
         if (!active) return;

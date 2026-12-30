@@ -3,6 +3,7 @@
     .venv\\Scripts\\python.exe -m scripts.load_demo_data "Business name"
 
 Add --replace to remove that organization's earlier demo data first.
+Add --data data\\load to load the bigger load-test dataset instead of data\\synthetic.
 The data is added as the organization's owner, so the database's security
 rules make sure nothing reaches any other organization.
 """
@@ -84,8 +85,8 @@ WITH_SOURCE = {"products", "product_variants", "customers", "orders", "returns",
 WITH_BATCH = {"customers", "orders", "returns", "expenses", "settlements"}
 
 
-def read(name: str) -> list[dict]:
-    path = DATA_DIR / f"{name}.csv"
+def read(name: str, folder: Path = DATA_DIR) -> list[dict]:
+    path = folder / f"{name}.csv"
     if not path.exists():
         raise SystemExit(f"{path} not found. Run data\\generator\\generate.py first.")
     with path.open(encoding="utf-8", newline="") as file:
@@ -113,10 +114,13 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("organization", help="the business name, as shown on the dashboard")
     parser.add_argument("--replace", action="store_true", help="remove earlier demo data first")
+    parser.add_argument("--data", type=Path, default=DATA_DIR,
+                        help="folder with the CSV files (default data/synthetic)")
     args = parser.parse_args()
+    folder = args.data.resolve()
 
-    tables = {name: read(name) for name, _, _ in TABLES}
-    connections = read("marketplace_connections")
+    tables = {name: read(name, folder) for name, _, _ in TABLES}
+    connections = read("marketplace_connections", folder)
 
     connection = get_admin_engine().raw_connection()
     try:
@@ -147,12 +151,18 @@ def main() -> None:
             cursor.execute(sql.SQL("set local role {}").format(sql.Identifier(APP_ROLE)))
             cursor.execute("select set_config('app.user_id', %s, true)", (str(owner_id),))
 
+            # Every query names this business: the owner may belong to other businesses too, and
+            # the security rules would let these queries see and change those as well.
+            org = {"org": organization_id}
             cursor.execute(
-                "select data_source, count(*) from app.products group by data_source"
+                "select data_source, count(*) from app.products where organization_id = %(org)s "
+                "group by data_source",
+                org,
             )
             existing = dict(cursor.fetchall())
             cursor.execute(
-                "select count(*) from app.orders where data_source <> 'synthetic'"
+                "select count(*) from app.orders where organization_id = %(org)s and data_source <> 'synthetic'",
+                org,
             )
             real_orders = cursor.fetchone()[0]
             if real_orders or set(existing) - {"synthetic"}:
@@ -166,21 +176,21 @@ def main() -> None:
             if existing:
                 print("Removing the earlier demo data...")
                 for statement in [
-                    "delete from app.expenses where data_source = 'synthetic'",
-                    "delete from app.settlements where data_source = 'synthetic'",
-                    "delete from app.orders where data_source = 'synthetic'",
-                    "delete from app.customers where data_source = 'synthetic'",
-                    "delete from app.products where data_source = 'synthetic'",
-                    "delete from app.categories as c where not exists "
+                    "delete from app.expenses where organization_id = %(org)s and data_source = 'synthetic'",
+                    "delete from app.settlements where organization_id = %(org)s and data_source = 'synthetic'",
+                    "delete from app.orders where organization_id = %(org)s and data_source = 'synthetic'",
+                    "delete from app.customers where organization_id = %(org)s and data_source = 'synthetic'",
+                    "delete from app.products where organization_id = %(org)s and data_source = 'synthetic'",
+                    "delete from app.categories as c where c.organization_id = %(org)s and not exists "
                     "(select 1 from app.products as p where p.category_id = c.id)",
-                    "delete from app.import_batches where source = 'synthetic'",
+                    "delete from app.import_batches where organization_id = %(org)s and source = 'synthetic'",
                 ]:
-                    cursor.execute(statement)
+                    cursor.execute(statement, org)
 
             cursor.execute(
                 "insert into app.import_batches (organization_id, source, file_name, created_by) "
-                "values (%s, 'synthetic', 'data/synthetic', %s) returning id",
-                (organization_id, owner_id),
+                "values (%s, 'synthetic', %s, %s) returning id",
+                (organization_id, f"data/{folder.name}", owner_id),
             )
             batch_id = cursor.fetchone()[0]
 

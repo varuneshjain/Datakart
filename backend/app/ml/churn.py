@@ -14,7 +14,6 @@ Each customer gets up to three reasons, in plain words: the features that raise
 their risk the most (what happens to the risk if that feature were typical).
 """
 
-from collections import OrderedDict
 from dataclasses import dataclass
 
 import numpy as np
@@ -26,6 +25,7 @@ from sklearn.metrics import average_precision_score, brier_score_loss, roc_auc_s
 from sklearn.pipeline import Pipeline, make_pipeline
 from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler
 
+from app.ml.cache import ResultCache
 from app.ml.snapshots import FEATURES
 
 MIN_PER_CLASS = 100
@@ -252,18 +252,10 @@ def train_and_score(snapshots: dict) -> dict | None:
     }
 
 
-# A small in-memory cache, so the page does not retrain on every visit.
+# Kept in memory, so the page does not retrain on every visit.
 # The key changes whenever the business's orders or returns change.
-_CACHE: OrderedDict = OrderedDict()
-CACHE_SIZE = 8
+RESULTS = ResultCache(size=8)
 
 
 def cached(key: tuple, compute):
-    if key in _CACHE:
-        _CACHE.move_to_end(key)
-        return _CACHE[key]
-    value = compute()
-    _CACHE[key] = value
-    if len(_CACHE) > CACHE_SIZE:
-        _CACHE.popitem(last=False)
-    return value
+    return RESULTS.get(key, compute)

@@ -1,10 +1,11 @@
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
+from fastapi import APIRouter, BackgroundTasks, File, Form, HTTPException, Query, UploadFile
 from pydantic import BaseModel
 from sqlalchemy import text
 
+from app.api.v1.analytics import warm_up
 from app.core.auth import CurrentUser
 from app.core.database import user_session
 from app.importers.files import MAX_BYTES, FileProblem
@@ -67,6 +68,7 @@ def check_can_import(session, organization_id: UUID) -> None:
 @router.post("/imports")
 async def import_file(
     user: CurrentUser,
+    background: BackgroundTasks,
     organization_id: Annotated[UUID, Form()],
     template: Annotated[Template, Form()],
     file: Annotated[UploadFile, File()],
@@ -116,6 +118,10 @@ async def import_file(
             attempt.rollback()
         else:
             attempt.commit()
+
+    if not preview and rows_saved:
+        # New data: train the slow models now, after this answer is sent.
+        background.add_task(warm_up, user.id, organization_id)
 
     checked.errors.sort(key=lambda e: e.row)
     return ImportResult(

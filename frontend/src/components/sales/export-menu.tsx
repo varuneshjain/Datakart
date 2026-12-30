@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 
+import { REPORT_TIMEOUT_SECONDS } from "@/components/sales/use-sales-report";
 import {
   callApi,
   errorMessage,
@@ -74,7 +75,7 @@ export function ExportMenu({
       const response = await callApi(
         exportPath(report, pagePath, format),
         {},
-        30,
+        REPORT_TIMEOUT_SECONDS,
       );
       const blob = await response.blob();
       const disposition = response.headers.get("Content-Disposition") ?? "";

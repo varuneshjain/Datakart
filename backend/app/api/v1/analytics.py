@@ -1,3 +1,4 @@
+import logging
 from collections.abc import Callable
 from dataclasses import replace
 from datetime import date, datetime, timedelta
@@ -20,6 +21,7 @@ from app.ml.snapshots import build as build_snapshots
 from app.ml.snapshots import load_activity
 
 router = APIRouter(prefix="/api/v1", tags=["Analytics"])
+logger = logging.getLogger("uvicorn.error")
 
 MAX_DAYS = 3 * 366
 # Quick periods, counted back from the last day that has data.
@@ -278,13 +280,30 @@ def product_forecast_report(session, organization_id: UUID, data: dict | None = 
     """Backtest the product models on this business's weekly demand and forecast the next 4 weeks."""
     found = data_range(session, organization_id)
     data = data if data is not None else product_forecast.load(session, organization_id)
-    if not found or data["units"].empty:
+    # Weeks are whole 7-day blocks, so less than a week of data gives nothing to forecast from.
+    if not found or data["units"].empty or (found[1] - found[0]).days + 1 < 7:
         return {"forecast": None}
     first_day, last_day = found
     key = ("products", str(organization_id), first_day, last_day,
            forecast.data_key(data["units"]), forecast.data_key(data["stock"]), forecast.data_key(data["products"]))
     result = forecast.cached(key, lambda: product_forecast.product_forecast(data, first_day, last_day))
     return {"forecast": result}
+
+
+def warm_up(user_id: UUID, organization_id: UUID) -> None:
+    """Work out the slow models (product and demand forecasts, churn) after new data arrives.
+
+    Runs in the background once an import's answer has been sent, so the first person to open
+    the Forecast, Churn or Advice page does not wait for training. With 50,000 orders that takes
+    about 25 seconds. If it fails, the pages simply work the models out when first opened.
+    """
+    try:
+        with user_session(user_id) as session:
+            product_forecast_report(session, organization_id)
+            forecast_report(session, organization_id, None, "units")
+            churn_report(session, organization_id, None)
+    except Exception:
+        logger.exception("Warming up the models failed for organization %s", organization_id)
 
 
 @router.get("/forecasts/products")

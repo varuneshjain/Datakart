@@ -18,13 +18,14 @@ How a model is chosen (docs/METRICS.md, section "Demand forecast"):
 """
 
 import warnings
-from collections import OrderedDict
 from dataclasses import dataclass
 from datetime import date, timedelta
 
 import numpy as np
 import pandas as pd
 from sqlalchemy import text
+
+from app.ml.cache import ResultCache
 
 HORIZON = 30          # days forecast
 STEP = 14             # days between backtest start days
@@ -317,20 +318,12 @@ def demand_forecast(demand: pd.DataFrame, first_day: date, last_day: date, measu
     return {"measure": measure, "horizon_days": HORIZON, "total": total, "categories": by_category}
 
 
-# Forecasts take a few seconds, so recent results are kept, keyed by the data they came from.
-CACHE_SIZE = 16
-_CACHE: OrderedDict = OrderedDict()
+# Forecasts take seconds, so recent results are kept, keyed by the data they came from.
+RESULTS = ResultCache(size=16)
 
 
 def cached(key: tuple, compute):
-    if key in _CACHE:
-        _CACHE.move_to_end(key)
-        return _CACHE[key]
-    value = compute()
-    _CACHE[key] = value
-    if len(_CACHE) > CACHE_SIZE:
-        _CACHE.popitem(last=False)
-    return value
+    return RESULTS.get(key, compute)
 
 
 def data_key(frame: pd.DataFrame) -> int:

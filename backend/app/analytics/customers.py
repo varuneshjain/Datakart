@@ -35,6 +35,10 @@ FREQUENCY_ORDERS = [(8, 5), (5, 4), (3, 3), (2, 2)]  # 0 or 1 order: 1
 MIN_CUSTOMERS_FOR_KMEANS = 50
 CLUSTER_COUNTS = range(2, 7)
 STABILITY_RUNS = 5
+# The silhouette compares every customer with every other one, so its cost grows with the square
+# of the count (9,400 customers: 5.5 seconds). Above this many it is measured on a fixed random
+# sample of this size, which changes the score by about 0.01 and keeps the page fast.
+SILHOUETTE_SAMPLE = 3000
 STABLE_ENOUGH = 0.8
 
 SEGMENTS = [
@@ -117,7 +121,8 @@ def segment(r: int, f: int) -> str:
 
 def kmeans_comparison(customers: list[dict]) -> dict | None:
     """K-Means on log recency, frequency and net sales. The cluster count is the one with
-    the best silhouette among the stable ones (same clusters on 80% samples)."""
+    the best silhouette among the stable ones (same clusters on 80% samples). For more than
+    SILHOUETTE_SAMPLE customers the silhouette is measured on a fixed sample of them."""
     if len(customers) < MIN_CUSTOMERS_FOR_KMEANS:
         return None
     raw = np.array([[c["recency_days"], c["orders_365"], max(c["net_sales_365"], 0.0)] for c in customers])
@@ -126,7 +131,8 @@ def kmeans_comparison(customers: list[dict]) -> dict | None:
     tried = []
     for k in CLUSTER_COUNTS:
         model = KMeans(n_clusters=k, n_init=10, random_state=0).fit(features)
-        silhouette = float(silhouette_score(features, model.labels_))
+        sample_size = SILHOUETTE_SAMPLE if len(features) > SILHOUETTE_SAMPLE else None
+        silhouette = float(silhouette_score(features, model.labels_, sample_size=sample_size, random_state=0))
         agreement = []
         for _ in range(STABILITY_RUNS):
             sample = rng.choice(len(features), size=int(len(features) * 0.8), replace=False)
