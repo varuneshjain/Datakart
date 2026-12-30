@@ -20,7 +20,7 @@ import {
   SignedOutError,
   type Organization,
 } from "@/lib/api";
-import { count, rupees } from "@/lib/format";
+import { count, istTime, rupees } from "@/lib/format";
 
 const KINDS: Record<
   RecommendationKind,
@@ -70,17 +70,6 @@ const CONFIDENCE = {
   Medium: "bg-amber/40 text-amber-ink",
   Low: "bg-canvas text-muted border border-line",
 };
-/** A timestamp from the database, shown in IST: "26 Dec 2026, 10:55". */
-function istTime(iso: string, withTime = true): string {
-  return new Date(iso).toLocaleString("en-IN", {
-    timeZone: "Asia/Kolkata",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    ...(withTime ? { hour: "2-digit", minute: "2-digit", hour12: false } : {}),
-  });
-}
-
 const DECISION_WORDS: Record<Decision, string> = {
   accepted: "Accepted",
   dismissed: "Dismissed",
@@ -206,8 +195,14 @@ function Body({
         <span className="text-muted">
           Each piece of advice shows its reason and numbers. Accept or dismiss
           only records your decision; it then leaves this list for{" "}
-          {data.snooze_days} days. Stock advice assumes a {data.lead_time_days}
-          -day lead time.
+          {data.snooze_days} days. Stock advice uses a lead time of{" "}
+          {data.stock_settings.lead_time_days} ±{" "}
+          {data.stock_settings.lead_time_sd_days} days and a{" "}
+          {data.stock_settings.service_level}% service level (
+          {data.stock_settings.source === "saved"
+            ? "saved in Settings"
+            : "defaults; change them in Settings"}
+          ).
         </span>
         {!data.can_decide && (
           <span className="mt-1 block text-muted">

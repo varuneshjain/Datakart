@@ -44,13 +44,13 @@ def export(
     weight_gross_margin: Weight = DEFAULT_WEIGHTS["gross_margin"],
     weight_growth: Weight = DEFAULT_WEIGHTS["growth"],
     weight_return_rate: Weight = DEFAULT_WEIGHTS["return_rate"],
-    lead_time_days: Annotated[float, Query(ge=1, le=180)] = 14,
-    lead_time_sd_days: Annotated[float, Query(ge=0, le=60)] = 4,
-    service_level: Annotated[float, Query(ge=80, le=99.9)] = 95,
-    overstock_days: Annotated[int, Query(ge=30, le=365)] = 90,
+    lead_time_days: Annotated[float | None, Query(ge=1, le=180)] = None,
+    lead_time_sd_days: Annotated[float | None, Query(ge=0, le=60)] = None,
+    service_level: Annotated[float | None, Query(ge=80, le=99.9)] = None,
+    overstock_days: Annotated[int | None, Query(ge=30, le=365)] = None,
 ) -> Response:
     """The page's table as a file. Filters are the page's own: period and marketplace, score weights
-    (products) and stock settings (stock). Customers use the year up to `end`; stock and advice use the
+    (products) and stock settings (stock; saved settings unless given). Customers use the year up to `end`; stock and advice use the
     latest data."""
     weights = {"net_sales": weight_net_sales, "gross_margin": weight_gross_margin,
                "growth": weight_growth, "return_rate": weight_return_rate}
@@ -81,9 +81,11 @@ def export(
             forecast = product_forecast_report(session, organization_id, loaded)["forecast"]
             if not found or forecast is None:
                 raise HTTPException(status_code=404, detail="There is no stock plan to export yet.")
-            settings = inventory.Settings(lead_time_days, lead_time_sd_days, service_level, overstock_days)
+            settings, note = inventory.choose_settings(
+                session, organization_id, lead_time_days=lead_time_days, lead_time_sd_days=lead_time_sd_days,
+                service_level=service_level, overstock_days=overstock_days)
             data = {"inventory": inventory.plan(forecast, loaded, inventory.load_stock(session, organization_id),
-                                                found[1], settings)}
+                                                found[1], settings, note)}
         return {"business": name, "export": data}
 
     if report == "customers":

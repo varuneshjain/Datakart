@@ -7,11 +7,12 @@ import { ForecastTabs } from "@/components/forecast/forecast-tabs";
 import { Panel } from "@/components/overview/charts";
 import { ReportFrame } from "@/components/sales/sales-frame";
 import {
-  DEFAULT_STOCK_SETTINGS,
+  STOCK_FIELDS,
   stockPath,
   type StockReport,
   type StockRow,
   type StockSettings,
+  type StockSettingsUsed,
   type StockStatus,
 } from "@/lib/analytics";
 import type { Organization } from "@/lib/api";
@@ -39,9 +40,8 @@ export function StockPlan({
   organization: Organization;
   onSignedOut: () => void;
 }) {
-  const [settings, setSettings] = useState<StockSettings>(
-    DEFAULT_STOCK_SETTINGS,
-  );
+  // null: the business's saved settings. Values tried here are for this view only.
+  const [tried, setTried] = useState<StockSettings | null>(null);
   return (
     <div className="space-y-4">
       <ForecastTabs />
@@ -50,7 +50,7 @@ export function StockPlan({
         exportAs="stock"
         organization={organization}
         onSignedOut={onSignedOut}
-        path={(id: string) => stockPath(id, settings)}
+        path={(id: string) => stockPath(id, tried)}
         periods={false}
         marketplaces={false}
         loadingText="Working out reorder points from the product forecasts… the first time takes several seconds."
@@ -64,9 +64,7 @@ export function StockPlan({
         }}
         footnote="Stock: units on hand from your last stock import, all locations together, at the latest unit cost. Expected demand comes from the product forecast."
       >
-        {(report) => (
-          <Body report={report} settings={settings} onSettings={setSettings} />
-        )}
+        {(report) => <Body report={report} tried={tried} onTry={setTried} />}
       </ReportFrame>
     </div>
   );
@@ -74,12 +72,12 @@ export function StockPlan({
 
 function Body({
   report,
-  settings,
-  onSettings,
+  tried,
+  onTry,
 }: {
   report: StockReport;
-  settings: StockSettings;
-  onSettings: (s: StockSettings) => void;
+  tried: StockSettings | null;
+  onTry: (s: StockSettings | null) => void;
 }) {
   const data = report.inventory!;
   const [filter, setFilter] = useState<Filter>(null);
@@ -123,7 +121,12 @@ function Body({
 
   return (
     <>
-      <SettingsForm settings={settings} onApply={onSettings} />
+      <SettingsForm
+        key={JSON.stringify(data.settings)}
+        used={data.settings}
+        tried={tried !== null}
+        onTry={onTry}
+      />
       <p className="-mt-2 text-xs text-muted">
         Stock updated{" "}
         {data.stock_updated_at
@@ -215,69 +218,55 @@ function Body({
   );
 }
 
+function pick(settings: StockSettingsUsed): StockSettings {
+  return {
+    lead_time_days: settings.lead_time_days,
+    lead_time_sd_days: settings.lead_time_sd_days,
+    service_level: settings.service_level,
+    overstock_days: settings.overstock_days,
+  };
+}
+
 function SettingsForm({
-  settings,
-  onApply,
+  used,
+  tried,
+  onTry,
 }: {
-  settings: StockSettings;
-  onApply: (s: StockSettings) => void;
+  used: StockSettingsUsed;
+  tried: boolean;
+  onTry: (s: StockSettings | null) => void;
 }) {
-  const [draft, setDraft] = useState(settings);
-  const changed = JSON.stringify(draft) !== JSON.stringify(settings);
-  const fields: {
-    key: keyof StockSettings;
-    label: string;
-    min: number;
-    max: number;
-    step: number;
-  }[] = [
-    {
-      key: "lead_time_days",
-      label: "Lead time (days)",
-      min: 1,
-      max: 180,
-      step: 1,
-    },
-    {
-      key: "lead_time_sd_days",
-      label: "Lead time varies by ± (days)",
-      min: 0,
-      max: 60,
-      step: 1,
-    },
-    {
-      key: "service_level",
-      label: "Service level (%)",
-      min: 80,
-      max: 99.9,
-      step: 0.1,
-    },
-    {
-      key: "overstock_days",
-      label: "Overstock after (days of stock)",
-      min: 30,
-      max: 365,
-      step: 1,
-    },
-  ];
+  const [draft, setDraft] = useState(() => pick(used));
+  const changed = JSON.stringify(draft) !== JSON.stringify(pick(used));
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    onApply(draft);
+    onTry(draft);
   }
+
+  const where = used.changed_here
+    ? "You are trying other values on this page only; they are not saved."
+    : used.source === "saved"
+      ? "These are your business's saved settings."
+      : "Your data does not say how long suppliers take, so default settings are used.";
 
   return (
     <form onSubmit={submit} className="rounded-[28px] bg-white p-5">
       <p className="text-sm">
-        <strong className="font-semibold">Assumed lead time.</strong>{" "}
+        <strong className="font-semibold">Stock settings.</strong>{" "}
         <span className="text-muted">
-          Your data does not say how long suppliers take, so 14 ± 4 days is
-          assumed. Change it to match your suppliers. These settings are not
-          saved yet; saving comes with business settings.
+          {where} Owners and admins can save them for everyone in{" "}
+          <Link
+            href="/dashboard/settings"
+            className="font-medium text-ink underline underline-offset-2"
+          >
+            Settings
+          </Link>
+          .
         </span>
       </p>
       <div className="mt-4 flex flex-wrap items-end gap-3">
-        {fields.map((f) => (
+        {STOCK_FIELDS.map((f) => (
           <label key={f.key} className="text-sm">
             <span className="mb-1 block text-xs text-muted">{f.label}</span>
             <input
@@ -299,20 +288,15 @@ function SettingsForm({
           disabled={!changed}
           className="rounded-full bg-navy px-5 py-2.5 text-sm font-semibold text-white hover:bg-navy/90 disabled:opacity-40"
         >
-          Apply
+          Try
         </button>
         <button
           type="button"
-          disabled={
-            JSON.stringify(draft) === JSON.stringify(DEFAULT_STOCK_SETTINGS)
-          }
-          onClick={() => {
-            setDraft(DEFAULT_STOCK_SETTINGS);
-            onApply(DEFAULT_STOCK_SETTINGS);
-          }}
+          disabled={!tried}
+          onClick={() => onTry(null)}
           className="rounded-full border border-line px-5 py-2.5 text-sm hover:bg-accent-soft disabled:opacity-40"
         >
-          Reset
+          {used.source === "saved" ? "Back to saved" : "Back to defaults"}
         </button>
       </div>
     </form>

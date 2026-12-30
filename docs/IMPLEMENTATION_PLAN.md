@@ -1,6 +1,6 @@
 # DataKart: Implementation Plan
 
-Status: **Phases 1 to 8 are complete. Phase 9 is next.**
+Status: **Phases 1 to 9 are complete. Phase 10 is next.**
 Written: 16/12/2026. Last updated: 26/12/2026.
 Scope: architecture, folder structure, roadmap, dependencies and acceptance criteria.
 
@@ -299,7 +299,7 @@ RFM scores assign the five named segments by explicit, documented rules. K-Means
 - Safety stock = z × √(L × σd² + d² × σL²)
 - Reorder point = d × L + safety stock
 
-Here d is average daily demand, σd its standard deviation, L lead time in days, σL its standard deviation, and z the service-level factor (1.65 for 95%). The formula is unreliable for very slow sellers, so those get a simple minimum stock level instead. Overstock means more than 90 days of cover; the threshold is configurable.
+Here d is average daily demand, σd its standard deviation, L lead time in days, σL its standard deviation, and z the service-level factor (1.65 for 95%). The formula is unreliable for very slow sellers, so those get a simple minimum stock level instead. Overstock means more than 90 days of cover by default. Each business can save its own lead time, service level and overstock limit in Settings (owners and admins); the Stock page can also try other values without saving them.
 
 ### 9.5 Product score and pricing
 - Product score: weighted percentiles of net sales, margin, growth and return rate. The weights are shown and editable.
@@ -406,7 +406,7 @@ Effort is a rough estimate in working days for one developer using Cursor. It is
 - [x] Marketplace page showing "Not connected" or "CSV import", never a simulated connection
 - [x] Check of real API access and terms for each marketplace ([MARKETPLACE_ACCESS.md](MARKETPLACE_ACCESS.md))
 - [x] CSV, Excel and PDF exports, protected against spreadsheet formula injection
-- [ ] Profile, organization, members and thresholds (profile, business name and members done in migration 0006; thresholds next)
+- [x] Profile, organization, members and thresholds (members in migration 0006; stock thresholds saved per business in migration 0007)
 
 **Phase 10**
 - [ ] Security and dependency review

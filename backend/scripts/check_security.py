@@ -318,12 +318,54 @@ def check_members() -> None:
             transaction.rollback()
 
 
+def check_stock_settings() -> None:
+    """Who may read and save stock settings (migration 0007)."""
+    owner, analyst, outsider = (uuid4() for _ in range(3))
+    with get_admin_engine().connect() as connection:
+        transaction = connection.begin()
+        try:
+            for user in (owner, analyst, outsider):
+                connection.execute(text("insert into auth.users (id, email) values (:id, :email)"),
+                                   {"id": user, "email": f"{user}@check.invalid"})
+                connection.execute(text("insert into app.profiles (id, full_name) values (:id, 'Stock check')"),
+                                   {"id": user})
+            connection.execute(text(f"set local role {APP_ROLE}"))
+            act_as(connection, owner)
+            org = connection.execute(text("select app.create_organization('Stock check')")).scalar_one()
+            connection.execute(text("select app.add_member(:org, :email, 'analyst')"),
+                               {"org": org, "email": f"{analyst}@check.invalid"})
+
+            save = ("insert into app.stock_settings (organization_id, lead_time_days, lead_time_sd_days, "
+                    "service_level, overstock_days, updated_by) values (:org, 20, 5, 95, 90, :user)")
+            change = "update app.stock_settings set lead_time_days = 30 where organization_id = :org"
+            check("The owner can save stock settings", not is_blocked(connection, save, {"org": org, "user": owner}))
+            connection.execute(text(save), {"org": org, "user": owner})
+            check("Stock settings outside the limits are refused",
+                  is_blocked(connection, "update app.stock_settings set service_level = 100 "
+                                         "where organization_id = :org", {"org": org}))
+
+            act_as(connection, analyst)
+            check("An analyst can read stock settings",
+                  connection.execute(text("select count(*) from app.stock_settings")).scalar_one() == 1)
+            check("An analyst cannot change stock settings", is_blocked(connection, change, {"org": org}))
+
+            act_as(connection, outsider)
+            check("An outsider cannot see stock settings",
+                  connection.execute(text("select count(*) from app.stock_settings")).scalar_one() == 0)
+            check("An outsider cannot change stock settings", is_blocked(connection, change, {"org": org}))
+            check("An outsider cannot save stock settings",
+                  is_blocked(connection, save, {"org": org, "user": outsider}))
+        finally:
+            transaction.rollback()
+
+
 def main() -> None:
     check_login()
     check_every_table_is_protected()
     check_connection_reuse()
     check_isolation()
     check_members()
+    check_stock_settings()
     if failures:
         raise SystemExit(f"{failures} check(s) failed. Do not continue.")
     print("All checks passed.")

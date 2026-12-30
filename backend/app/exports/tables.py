@@ -27,6 +27,15 @@ class Table:
     notes: list[str] = field(default_factory=list)
 
 
+# Where the stock settings in an export came from: (source, changed for this view).
+SETTINGS_SOURCE = {
+    ("saved", False): "the business's saved settings",
+    ("default", False): "default settings, none saved",
+    ("saved", True): "changed on the page, not the saved settings",
+    ("default", True): "changed on the page, not saved",
+}
+
+
 def share(value):
     """A 0 to 1 share as a percentage number, rounded like the page."""
     return None if value is None else round(value * 100, 1)
@@ -84,8 +93,9 @@ def stock(report: dict) -> Table:
     ]
     s = data["settings"]
     return Table("Stock and reorder", columns, rows, [
-        f"Lead time {s['lead_time_days']:g} ± {s['lead_time_sd_days']:g} days (assumed), service level "
-        f"{s['service_level']:g}%, overstock after {s['overstock_days']} days of stock.",
+        f"Lead time {s['lead_time_days']:g} ± {s['lead_time_sd_days']:g} days, service level "
+        f"{s['service_level']:g}%, overstock after {s['overstock_days']} days of stock "
+        f"({SETTINGS_SOURCE[(s.get('source', 'default'), bool(s.get('changed_here')))]}).",
         "Reorder point = expected a day × lead time + safety stock.",
     ])
 

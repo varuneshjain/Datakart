@@ -47,8 +47,9 @@ def recommendation_report(session, organization_id: UUID, filters, last_day) -> 
     products = product_forecast_report(session, organization_id, data)["forecast"]
     if products is None:
         return {"recommendations": None}
+    settings, note = inventory.choose_settings(session, organization_id)
     stock = inventory.plan(products, data, inventory.load_stock(session, organization_id), last_day,
-                           inventory.Settings())
+                           settings, note)
     pricing = pricing_report(session, filters, last_day)
     demand = forecast_report(session, organization_id, None, "units")["forecast"]
     churn = churn_report(session, organization_id, None)
@@ -61,14 +62,16 @@ def recommendation_report(session, organization_id: UUID, filters, last_day) -> 
     history = [{**r, "decided_at": r["decided_at"].isoformat()} for r in rows]
     return {"recommendations": {**arranged, "history": history, "can_decide": bool(can_decide),
                                 "snooze_days": engine.SNOOZE_DAYS, "max_per_kind": engine.MAX_PER_KIND,
-                                "lead_time_days": stock["settings"]["lead_time_days"]}}
+                                "lead_time_days": stock["settings"]["lead_time_days"],
+                                "stock_settings": stock["settings"]}}
 
 
 @router.get("/recommendations")
 def recommendations(user: CurrentUser, organization_id: UUID) -> dict:
     """Open recommendations, advice held back by conflicts, and the history of decisions.
 
-    Product and stock advice uses the last 90 days and an assumed lead time of 14 ± 4 days.
+    Product and stock advice uses the last 90 days and the business's saved stock settings
+    (default lead time 14 ± 4 days).
     """
     return run_report(user, organization_id, None, None, None, "90d",
                       lambda session, filters, last_day: recommendation_report(session, organization_id, filters,

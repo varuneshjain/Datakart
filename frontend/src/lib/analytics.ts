@@ -466,9 +466,17 @@ export type StockRow = {
   variants_out: string[];
 };
 
+/** Where the settings a report used came from: saved by the business, or the defaults; and
+ * whether this view tried other values without saving them. */
+export type StockSettingsUsed = StockSettings & {
+  z: number;
+  source: "saved" | "default";
+  changed_here: boolean;
+};
+
 export type StockReport = ReportBase & {
   inventory: {
-    settings: StockSettings & { z: number };
+    settings: StockSettingsUsed;
     stock_updated_at: string | null;
     demand_from: string;
     summary: Record<StockStatus, { products: number; stock_value: number }> & {
@@ -479,20 +487,65 @@ export type StockReport = ReportBase & {
   } | null;
 };
 
-export const DEFAULT_STOCK_SETTINGS: StockSettings = {
-  lead_time_days: 14,
-  lead_time_sd_days: 4,
-  service_level: 95,
-  overstock_days: 90,
+/** The limits the backend and database accept, with labels, for every stock settings form. */
+export const STOCK_FIELDS: {
+  key: keyof StockSettings;
+  label: string;
+  min: number;
+  max: number;
+  step: number;
+}[] = [
+  {
+    key: "lead_time_days",
+    label: "Lead time (days)",
+    min: 1,
+    max: 180,
+    step: 0.5,
+  },
+  {
+    key: "lead_time_sd_days",
+    label: "Lead time varies by ± (days)",
+    min: 0,
+    max: 60,
+    step: 0.5,
+  },
+  {
+    key: "service_level",
+    label: "Service level (%)",
+    min: 80,
+    max: 99.9,
+    step: 0.1,
+  },
+  {
+    key: "overstock_days",
+    label: "Overstock after (days of stock)",
+    min: 30,
+    max: 365,
+    step: 1,
+  },
+];
+
+export type StockSettingsReport = {
+  settings: StockSettings;
+  defaults: StockSettings;
+  saved: { updated_at: string; updated_by: string } | null;
+  can_edit: boolean;
 };
 
-/** Reorder points and stock alerts. Stock is shared across marketplaces, so there is no marketplace choice. */
+export function stockSettingsPath(organizationId: string): string {
+  return `/api/v1/organizations/${organizationId}/stock-settings`;
+}
+
+/**
+ * Reorder points and stock alerts. Stock is shared across marketplaces, so there is no marketplace choice.
+ * Without `tried` the business's saved settings are used; `tried` values are for this view only.
+ */
 export function stockPath(
   organizationId: string,
-  settings: StockSettings,
+  tried: StockSettings | null,
 ): string {
   const params = new URLSearchParams({ organization_id: organizationId });
-  for (const [key, value] of Object.entries(settings))
+  for (const [key, value] of Object.entries(tried ?? {}))
     params.set(key, String(value));
   return `/api/v1/inventory?${params}`;
 }
@@ -622,6 +675,7 @@ export type RecommendationsReport = ReportBase & {
     snooze_days: number;
     max_per_kind: number;
     lead_time_days: number;
+    stock_settings: StockSettingsUsed;
   } | null;
 };
 

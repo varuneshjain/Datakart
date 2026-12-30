@@ -302,17 +302,19 @@ def products_forecast(user: CurrentUser, organization_id: UUID) -> dict:
 def inventory_plan(
     user: CurrentUser,
     organization_id: UUID,
-    lead_time_days: Annotated[float, Query(ge=1, le=180)] = 14,
-    lead_time_sd_days: Annotated[float, Query(ge=0, le=60)] = 4,
-    service_level: Annotated[float, Query(ge=80, le=99.9)] = 95,
-    overstock_days: Annotated[int, Query(ge=30, le=365)] = 90,
+    lead_time_days: Annotated[float | None, Query(ge=1, le=180)] = None,
+    lead_time_sd_days: Annotated[float | None, Query(ge=0, le=60)] = None,
+    service_level: Annotated[float | None, Query(ge=80, le=99.9)] = None,
+    overstock_days: Annotated[int | None, Query(ge=30, le=365)] = None,
 ) -> dict:
     """Stock, reorder point, safety stock and an alert for each product.
 
-    Lead time is not in the data yet, so it is given here (default 14 ± 4 days). Expected demand
+    Lead time is not in the data, so the business's saved stock settings are used (default
+    14 ± 4 days). A value given here is used for this view only and is not saved. Expected demand
     comes from the product forecast; slow sellers get a simple minimum stock level instead.
     """
-    settings = inventory.Settings(lead_time_days, lead_time_sd_days, service_level, overstock_days)
+    given = {"lead_time_days": lead_time_days, "lead_time_sd_days": lead_time_sd_days,
+             "service_level": service_level, "overstock_days": overstock_days}
 
     def build(session, filters, as_of):
         found = data_range(session, organization_id)
@@ -320,8 +322,9 @@ def inventory_plan(
         report = product_forecast_report(session, organization_id, data)["forecast"]
         if not found or report is None:
             return {"inventory": None}
+        settings, note = inventory.choose_settings(session, organization_id, **given)
         stock = inventory.load_stock(session, organization_id)
-        return {"inventory": inventory.plan(report, data, stock, found[1], settings)}
+        return {"inventory": inventory.plan(report, data, stock, found[1], settings, note)}
 
     return run_report(user, organization_id, None, None, None, None, build)
 

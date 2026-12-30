@@ -27,7 +27,20 @@ export function count(value: number): string {
   return countFormat.format(value);
 }
 
-const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const months = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+];
 
 /** "2026-06" -> "Jun 2026". */
 export function monthLabel(month: string): string {
@@ -55,4 +68,15 @@ export function percent(value: number | null): string {
 /** Shorter form for tables: "–" instead of "Not available". */
 export function percentCell(value: number | null): string {
   return value === null ? "–" : `${value.toFixed(1)}%`;
+}
+
+/** A timestamp from the database, shown in IST: "26 Dec 2026, 10:55". */
+export function istTime(iso: string, withTime = true): string {
+  return new Date(iso).toLocaleString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    ...(withTime ? { hour: "2-digit", minute: "2-digit", hour12: false } : {}),
+  });
 }

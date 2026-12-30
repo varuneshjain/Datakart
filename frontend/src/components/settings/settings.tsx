@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
+import { StockSettingsSection } from "@/components/settings/stock-settings";
 import { Alert } from "@/components/ui";
 import {
   callApi,
@@ -113,6 +114,7 @@ export function SettingsPage({
       {report && (
         <>
           <BusinessName report={report} fail={fail} />
+          <StockSettingsSection organizationId={organization.id} fail={fail} />
           <Members
             report={report}
             onChanged={setReport}

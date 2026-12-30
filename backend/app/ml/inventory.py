@@ -10,11 +10,13 @@ deviation, and z the service-level factor (1.65 for 95%).
 Products without a forecast (slow sellers) get a simple minimum stock level instead, because
 the formula is unreliable for them: twice the average demand over one lead time, at least 1.
 
-Lead time is not in the data yet, so it is a setting with a stated default.
+Lead time is not in the data yet, so it is a setting. A business can save its own settings
+(table app.stock_settings, migration 0007); without them the defaults below are used. A page can
+also try other values for one view without saving them.
 """
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 import pandas as pd
@@ -39,6 +41,37 @@ class Settings:
         from scipy.stats import norm
 
         return float(norm.ppf(self.service_level / 100))
+
+
+SAVED = """
+select s.lead_time_days, s.lead_time_sd_days, s.service_level, s.overstock_days, s.updated_at,
+       coalesce(p.full_name, 'A former member') as updated_by
+from app.stock_settings s
+left join app.profiles p on p.id = s.updated_by
+where s.organization_id = :org
+"""
+
+
+def saved_settings(session, organization_id) -> tuple[Settings, dict | None]:
+    """The business's saved settings, or the defaults if it has saved none.
+
+    The second value says who saved them and when (None when nothing is saved)."""
+    row = session.execute(text(SAVED), {"org": organization_id}).mappings().first()
+    if row is None:
+        return Settings(), None
+    settings = Settings(float(row["lead_time_days"]), float(row["lead_time_sd_days"]),
+                        float(row["service_level"]), int(row["overstock_days"]))
+    return settings, {"updated_at": row["updated_at"].isoformat(), "updated_by": row["updated_by"]}
+
+
+def choose_settings(session, organization_id, **given) -> tuple[Settings, dict]:
+    """Saved (or default) settings, with any value given for this view used instead.
+
+    Returns the settings and a note for the page: where they came from and whether this view
+    differs from them."""
+    base, saved = saved_settings(session, organization_id)
+    chosen = replace(base, **{key: value for key, value in given.items() if value is not None})
+    return chosen, {"source": "saved" if saved else "default", "changed_here": chosen != base}
 
 
 STOCK = """
@@ -88,8 +121,9 @@ def daily_spread(data: dict, last_day) -> dict[str, float]:
             for style in table.columns}
 
 
-def plan(forecast: dict, data: dict, stock: pd.DataFrame, last_day, settings: Settings) -> dict:
-    """Stock position and alert for every product."""
+def plan(forecast: dict, data: dict, stock: pd.DataFrame, last_day, settings: Settings,
+         note: dict | None = None) -> dict:
+    """Stock position and alert for every product. `note` (from choose_settings) is added to the settings."""
     spread = daily_spread(data, last_day)
     z, lead, lead_sd = settings.z, settings.lead_time_days, settings.lead_time_sd_days
     by_style = {p["style_code"]: p for p in forecast["products"]}
@@ -173,7 +207,7 @@ def plan(forecast: dict, data: dict, stock: pd.DataFrame, last_day, settings: Se
                             "variants": sum(len(r["variants_out"]) for r in rows if r["status"] != "out_of_stock")}
     return {
         "settings": {"lead_time_days": lead, "lead_time_sd_days": lead_sd, "service_level": settings.service_level,
-                     "overstock_days": settings.overstock_days, "z": round(z, 3)},
+                     "overstock_days": settings.overstock_days, "z": round(z, 3), **(note or {})},
         "stock_updated_at": updated.max().isoformat() if len(updated) else None,
         "demand_from": forecast["last_week_end"],
         "summary": summary,
