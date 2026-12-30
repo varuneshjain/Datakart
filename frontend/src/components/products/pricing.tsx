@@ -86,6 +86,7 @@ export function PricingPage({
       <ProductTabs />
       <ReportFrame<PricingReport>
         title="Products · pricing"
+        exportAs="pricing"
         organization={organization}
         onSignedOut={onSignedOut}
         path={(id: string, period: QuickPeriod, marketplace: string) =>

@@ -39,37 +39,40 @@ limit :limit
 """
 
 
+def recommendation_report(session, organization_id: UUID, filters, last_day) -> dict:
+    """Everything the Advice page shows. `filters` must cover the last 90 days."""
+    if last_day is None:
+        return {"recommendations": None}
+    data = product_forecast.load(session, organization_id)
+    products = product_forecast_report(session, organization_id, data)["forecast"]
+    if products is None:
+        return {"recommendations": None}
+    stock = inventory.plan(products, data, inventory.load_stock(session, organization_id), last_day,
+                           inventory.Settings())
+    pricing = pricing_report(session, filters, last_day)
+    demand = forecast_report(session, organization_id, None, "units")["forecast"]
+    churn = churn_report(session, organization_id, None)
+    built = engine.build(stock, products, pricing, demand, churn)
+    rows = [dict(r) for r in session.execute(
+        text(DECISIONS), {"org": organization_id, "limit": HISTORY_ROWS}).mappings()]
+    arranged = engine.arrange(built, rows, datetime.now(timezone.utc))
+    can_decide = session.execute(text("select app.has_role(:org, :roles)"),
+                                 {"org": organization_id, "roles": DECIDERS}).scalar_one()
+    history = [{**r, "decided_at": r["decided_at"].isoformat()} for r in rows]
+    return {"recommendations": {**arranged, "history": history, "can_decide": bool(can_decide),
+                                "snooze_days": engine.SNOOZE_DAYS, "max_per_kind": engine.MAX_PER_KIND,
+                                "lead_time_days": stock["settings"]["lead_time_days"]}}
+
+
 @router.get("/recommendations")
 def recommendations(user: CurrentUser, organization_id: UUID) -> dict:
     """Open recommendations, advice held back by conflicts, and the history of decisions.
 
     Product and stock advice uses the last 90 days and an assumed lead time of 14 ± 4 days.
     """
-
-    def build(session, filters, last_day):
-        if last_day is None:
-            return {"recommendations": None}
-        data = product_forecast.load(session, organization_id)
-        products = product_forecast_report(session, organization_id, data)["forecast"]
-        if products is None:
-            return {"recommendations": None}
-        stock = inventory.plan(products, data, inventory.load_stock(session, organization_id), last_day,
-                               inventory.Settings())
-        pricing = pricing_report(session, filters, last_day)
-        demand = forecast_report(session, organization_id, None, "units")["forecast"]
-        churn = churn_report(session, organization_id, None)
-        built = engine.build(stock, products, pricing, demand, churn)
-        rows = [dict(r) for r in session.execute(
-            text(DECISIONS), {"org": organization_id, "limit": HISTORY_ROWS}).mappings()]
-        arranged = engine.arrange(built, rows, datetime.now(timezone.utc))
-        can_decide = session.execute(text("select app.has_role(:org, :roles)"),
-                                     {"org": organization_id, "roles": DECIDERS}).scalar_one()
-        history = [{**r, "decided_at": r["decided_at"].isoformat()} for r in rows]
-        return {"recommendations": {**arranged, "history": history, "can_decide": bool(can_decide),
-                                    "snooze_days": engine.SNOOZE_DAYS, "max_per_kind": engine.MAX_PER_KIND,
-                                    "lead_time_days": stock["settings"]["lead_time_days"]}}
-
-    return run_report(user, organization_id, None, None, None, "90d", build)
+    return run_report(user, organization_id, None, None, None, "90d",
+                      lambda session, filters, last_day: recommendation_report(session, organization_id, filters,
+                                                                               last_day))
 
 
 class DecisionIn(BaseModel):

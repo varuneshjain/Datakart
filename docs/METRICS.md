@@ -329,6 +329,20 @@ Confidence by units sold (loses money, price review): 50 or more High, 20 or mor
   dismissed recommendation leaves the open list for 30 days; if the rule still finds it after that, it comes back
   showing the earlier decision. Reopening brings it back at once.
 
+## Exports
+
+- **What:** Products, Pricing, Stock and reorder, Customers and Advice, as CSV, Excel (.xlsx) or PDF, from the
+  Export button on each page. Owners, admins and analysts can export; viewers cannot.
+- **Same as the screen:** the export calls the same report code with the page's own filters (period,
+  marketplace, score weights, stock settings), so the numbers match the page. Checked row by row for pricing,
+  products and stock.
+- **Formula injection:** any text cell that starts with =, +, -, @, a tab or a carriage return is written with a
+  leading apostrophe, so a spreadsheet shows it as text and never runs it. Numbers are written as numbers. In
+  Excel every text cell is stored as text, never as a formula.
+- **Demo data:** files from synthetic data say "SYNTHETIC DEMO DATA" at the top and in the file name.
+- **PDF:** landscape A4 with the main columns only; amounts say "Rs" because the built-in PDF fonts have no
+  rupee sign. CSV files start with a byte-order mark so Excel reads ₹ correctly.
+
 ## Periods
 
 - Both the start and the end date are included.

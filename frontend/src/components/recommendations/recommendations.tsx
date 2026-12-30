@@ -117,6 +117,7 @@ export function Recommendations({
   return (
     <ReportFrame<RecommendationsReport>
       title="Advice"
+      exportAs="advice"
       organization={organization}
       onSignedOut={onSignedOut}
       path={(id: string) => recommendationsPath(id, refresh)}

@@ -53,6 +53,7 @@ export function ProductIntelligence({
       <ProductTabs />
       <ReportFrame<ProductReport>
         title="Products"
+        exportAs="products"
         organization={organization}
         onSignedOut={onSignedOut}
         path={(id: string, period: QuickPeriod, marketplace: string) =>

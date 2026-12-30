@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
+import { ExportMenu, type ExportReport } from "@/components/sales/export-menu";
 import { SalesFilters } from "@/components/sales/sales-filters";
 import {
   useReport,
@@ -67,6 +68,7 @@ export function ReportFrame<T extends ReportBase>({
   footnote,
   marketplaces = true,
   loadingText = "Loading sales…",
+  exportAs,
 }: FrameProps & {
   /** The API address for the chosen period and marketplace. */
   path: (
@@ -88,10 +90,13 @@ export function ReportFrame<T extends ReportBase>({
   marketplaces?: boolean;
   /** What to say while the first report loads. */
   loadingText?: string;
+  /** Adds an Export menu that downloads this report with the page's filters. */
+  exportAs?: ExportReport;
 }) {
   const { period, marketplace, change } = useSalesFilters();
+  const reportPath = path(organization.id, period, marketplace);
   const { report, loading, error, retry } = useReport<T>(
-    path(organization.id, period, marketplace),
+    reportPath,
     onSignedOut,
   );
   const canImport =
@@ -154,13 +159,23 @@ export function ReportFrame<T extends ReportBase>({
             )}
           </h1>
         </div>
-        <SalesFilters
-          period={period}
-          marketplace={marketplace}
-          onChange={change}
-          periods={periods}
-          marketplaces={marketplaces}
-        />
+        <div className="flex flex-wrap items-center gap-3">
+          <SalesFilters
+            period={period}
+            marketplace={marketplace}
+            onChange={change}
+            periods={periods}
+            marketplaces={marketplaces}
+          />
+          {exportAs && (
+            <ExportMenu
+              report={exportAs}
+              pagePath={reportPath}
+              organization={organization}
+              onSignedOut={onSignedOut}
+            />
+          )}
+        </div>
       </div>
 
       {report.is_demo && (
