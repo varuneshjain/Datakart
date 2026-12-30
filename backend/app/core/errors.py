@@ -121,7 +121,7 @@ def add_error_handling(app: FastAPI) -> None:
         request: Request, error: Exception
     ) -> JSONResponse:
         # The real cause goes to the server log, never to the user.
-        logger.error("Unexpected error, request_id=%s", request.state.request_id)
+        logger.error("Unexpected error, request_id=%s", request.state.request_id, exc_info=error)
         return build_error(
             request,
             status_code=500,

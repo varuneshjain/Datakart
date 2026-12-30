@@ -11,17 +11,25 @@ from app.api.v1 import (accounts, analytics, exports, imports, marketplaces, mem
 from app.core.config import get_settings
 from app.core.database import check_connection
 from app.core.errors import add_error_handling
+from app.core.security import add_security_headers
 
 APP_VERSION = "0.1.0"
 
 logger = logging.getLogger("uvicorn.error")
 settings = get_settings()
 
+# The interactive API pages (/docs) help while building. In production they are switched off,
+# so the list of endpoints is not published.
+show_docs = settings.environment != "production"
 app = FastAPI(
     title=settings.app_name,
     version=APP_VERSION,
+    docs_url="/docs" if show_docs else None,
+    redoc_url="/redoc" if show_docs else None,
+    openapi_url="/openapi.json" if show_docs else None,
 )
 add_error_handling(app)
+add_security_headers(app)
 app.include_router(accounts.router)
 app.include_router(imports.router)
 app.include_router(analytics.router)

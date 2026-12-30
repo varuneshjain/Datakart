@@ -409,7 +409,7 @@ Effort is a rough estimate in working days for one developer using Cursor. It is
 - [x] Profile, organization, members and thresholds (members in migration 0006; stock thresholds saved per business in migration 0007)
 
 **Phase 10**
-- [ ] Security and dependency review
+- [x] Security and dependency review ([SECURITY_REVIEW.md](SECURITY_REVIEW.md))
 - [ ] Load test with the 50,000-order dataset
 - [ ] Deployment, backups and user guide
 
